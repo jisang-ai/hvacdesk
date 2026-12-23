@@ -1,5 +1,5 @@
-// 화면과 Excel에 보일 기술 용어. 계산과 저장은 한글 원래 이름으로 하고, 보여 줄 때만 en()으로 바꾼다.
-// 새 용어는 "한글|English" 한 줄을 추가한다. 여기에 없는 말은 한글 그대로 나온다.
+// 용어 표기. 화면과 Excel은 한글을 쓰고, 실무에서 통용되는 약어만 en()이 옆에 붙인다(아래 AB).
+// 바로 아래 "한글|English" 목록은 화면에 나오지 않는다. 영문으로도 도구를 찾을 수 있게 하는 검색용이다.
 const D=new Map(`
 처음|Home
 습공기선도|Psychrometric Chart
@@ -21,13 +21,13 @@ const D=new Map(`
 기타|Others
 엔탈피·절대습도|Enthalpy & Humidity Ratio
 습도·습구·불쾌지수|RH, Wet Bulb & Discomfort Index
-외기·환기 혼합|OA / RA Mixing
+외기·환기 혼합|OA RA MA Mixing
 포차·VPD|Vapor Pressure Deficit (VPD)
 냉난방 부하 (개산)|Cooling / Heating Load Estimate
 환기량·환기횟수|Ventilation Rate & ACH
 도시별 외기조건|Outdoor Design Conditions
 국소배기 후드|Local Exhaust Hood
-코일 능력 (입출구 두 점)|Coil Capacity
+코일 능력 (입출구 두 점)|Coil Capacity SHF ADP
 가습량|Humidification Load
 외기냉방 판단|Air-Side Economizer
 전열교환기|Energy Recovery Ventilator (ERV)
@@ -1142,15 +1142,12 @@ L/s·인|L/s·person
 배|×
 대|EA
 `.trim().split('\n').map(l=>{const i=l.lastIndexOf('|');return[l.slice(0,i),l.slice(i+1)]}));
-export const terms=D;
-// 선도에 찍히는 점 이름의 기본값
-const PT={'외기':'OA','실내':'Room','환기':'RA','혼합':'MA','급기':'SA','가열':'Heated','재열':'Reheat','코일출구':'Coil Out','코일 출구':'Coil Out','공기':'Air','입구':'Entering','출구':'Leaving','여름 외기':'Summer OA','겨울 외기':'Winter OA','배기':'EA','가습 전':'Entering','목표':'Target'};
+export const eng=s=>D.get(s)||'';
+// 약어를 붙일 말. 짧고 현장에서 그대로 부르는 것만 넣는다
+const AB={'상대습도':'RH','습구온도':'WB','이슬점':'DP','건구온도':'DB','불쾌지수':'DI','포화차 (VPD)':0,'외기 풍량':'OA','환기 풍량':'RA','급기 풍량':'SA','배기 풍량':'EA','배기량':'EA','외기량':'OA','환기횟수':'ACH','현열비':'SHF','현열':'SH','잠열':'LH','외기 건구':'DB','외기 습구':'WB','실내 온도':'DB','실내 습도':'RH','외기 습도':'RH','입구 건구':'DB','출구 건구':'DB','환기 건구':'DB','공기 건구':'DB','냉방 건구':'DB','냉방 습구':'WB','난방 건구':'DB','열관류율 U':0,'외피 평균 열관류율':'U','바이패스 팩터':'BF','송풍기 정압':'SP','축동력':'BHP','전양정':'TDH','농축배수':'COC','저위발열량':'LHV','상당방열면적':'EDR','냉각톤':'CRT','입구 수온':'EWT','출구 수온':'LWT','전열교환기':'ERV','포차·VPD':0,'차단기':'MCCB','역률':'PF','보호도체 (접지선) 최소, 가닥마다':0,'차압':'ΔP','목표 차압':'ΔP','형성 차압':'ΔP','실외기(EHP) 용량':0};
+const MAP=new Map(Object.entries(AB).filter(x=>x[1]).map(([k,v])=>[k,`${k} (${v})`]));
+// 선도에 찍히는 점 이름. 영문만 적혀 있던 v2.1의 기본 이름도 되돌린다
+const PT={'외기':'외기(OA)','환기':'환기(RA)','혼합':'혼합(MA)','급기':'급기(SA)','배기':'배기(EA)','여름 외기':'여름 외기(OA)','겨울 외기':'겨울 외기(OA)',OA:'외기(OA)',Room:'실내',RA:'환기(RA)',MA:'혼합(MA)',SA:'급기(SA)',EA:'배기(EA)',Heated:'가열',Reheat:'재열','Coil Out':'코일 출구',Air:'공기',Entering:'입구',Leaving:'출구','Summer OA':'여름 외기(OA)','Winter OA':'겨울 외기(OA)',Target:'목표'};
 export const ptn=s=>PT[s]||s;
-const RX=[[/^원형 (\d+)φ 풍속$/,'Round $1φ Velocity'],[/^원형 (\d+)φ 단위마찰$/,'Round $1φ Friction Rate'],[/^(.+) 이상$/,'≥ $1'],[/^공정별 열량.*$/,'Process Heat Rate (+ Heating / Humidification, − Cooling / Dehumidification)'],[/^상태점 \(고도 (.+)\)$/,'State Points (Altitude $1)'],[/^계산 과정 \((.+)\)$/,'Calculation ($1)'],[/^설계검토 기준값$/,'Design Review Criteria']];
-// 용어 하나를 바꾼다. "냉방 건구 ℃"처럼 단위가 붙었거나 "덕트 치수 선정 계산서"처럼 뒤에 말이 붙은 것도 처리한다
-export function en(s){if(typeof s!=='string'||!/[가-힣]/.test(s))return s;const d=D.get(s);if(d)return d;
- let m=s.match(/^(.+?) (℃|%|mm|m|Pa|kPa|m\/s|CMH|LPM|A|V|kW|kcal\/h|kg\/h|g\/kg|kJ\/kg|m³\/kg|\d[\d.]*)$/);if(m&&D.has(m[1]))return D.get(m[1]).replace(/ \([^)가-힣]*\)$/,'')+' '+m[2];
- m=s.match(/^(.+) 계산서$/);if(m)return en(m[1])+' Calculation Sheet';for(const[r,t]of RX)if(r.test(s))return s.replace(r,t);return s}
-// 계산식 줄: 첫 등호 앞의 이름과, 식 안에 섞인 낱말을 바꾼다 (긴 말부터)
-const ST=[['혼합점 h(최소 외기)','h mix (Min. OA)'],['h(외기냉방)','h (Economizer)'],['h혼합','h_mix'],['h출구','h_lvg'],['h급','h_SA'],['t급','t_SA'],['외기 G₁','OA G₁'],['환기 G₂','RA G₂'],['실 잠열','Room Latent'],['실부하','Room Load'],['외기부하','OA Load'],['Ps(표면)','Ps(surface)'],['P = 후드 둘레','P = hood perimeter'],['상당직경','De'],['엘보 30, 티 직류 20, 티 분기 60, 밸브 8, 체크 100','Elbow 30, Tee Run 20, Tee Branch 60, Valve 8, Check 100'],['절대압','abs'],['보정계수','Correction'],['표준방열량','Std. Emission'],['인 온도',''],['필요 표면온도','Required Surface Temp.'],['이슬점','DP'],['복사와 자연대류를 반복 계산','iterated for radiation & natural convection'],['완전혼합 가정','perfect mixing'],['차단기 In','MCCB In'],['대수','Qty'],['수용률','DF'],['부등률','Diversity'],['난방','Heating'],['급탕','DHW'],['출력','Output'],['효율','Eff.'],['부하','Load'],['여유','Margin'],['틈새','gap'],['기기','Equip.'],['기타','others'],['회/h','ACH'],[' 분 ',' min ']];
-export const enS=s=>{const i=s.indexOf(' = ');if(i>0&&D.has(s.slice(0,i)))s=D.get(s.slice(0,i))+s.slice(i);if(/[가-힣]/.test(s))for(const[a,b]of ST)s=s.replaceAll(a,b);return s};
+// 표 머리처럼 단위가 붙은 말("이슬점 ℃")은 좁으므로 약어를 붙이지 않는다
+export const en=s=>MAP.get(s)||s;

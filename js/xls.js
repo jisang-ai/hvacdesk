@@ -1,4 +1,4 @@
-import {en,enS} from './terms.js';
+import {en} from './terms.js';
 // 서식이 있는 Excel(xlsx) 파일을 직접 만든다. 테두리, 제목, 색, 인쇄 설정, 그림까지 지원한다.
 const X=s=>String(s??'').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const col=i=>{let s='';for(i++;i;i=Math.floor((i-1)/26))s=String.fromCharCode(65+(i-1)%26)+s;return s};
@@ -50,7 +50,7 @@ export function toolBook({title,desc,date,inputs,result,checks,steps,src,lists,t
   [c('입력 조건','sec',3),null,c('계산 결과','sec',3)],[c('항목','th'),c('값','th'),c('단위','th'),null,c('항목','th'),c('값','th'),c('단위','th')]];
  for(let i=0;i<Math.max(inputs.length,result.length);i++){const a=inputs[i],b=result[i];rows.push([...(a?[c(a[0],'lb'),c(a[1],isNum(a[1])?'inp':'inc'),c(a[2],'c')]:[null,null,null]),null,...(b?[c(b[0],'lb'),c(b[1],b[3]?'big':'res'),c(b[2],'c')]:[])])}
  if(checks.length){rows.push([],[c('판정','sec',7)],[c('판정','th'),c('내용','th',6)]);for(const[l,m]of checks)rows.push([c(W[l],l),c(m,'tx',6)])}
- if(steps.length){rows.push([],[c('계산 과정','sec',7)]);steps.forEach((s,i)=>rows.push([c(i+1,'c'),c(enS(s),'tx',6)]))}
+ if(steps.length){rows.push([],[c('계산 과정','sec',7)]);steps.forEach((s,i)=>rows.push([c(i+1,'c'),c(s,'tx',6)]))}
  if(src.length){rows.push([],[c('근거','sec',7)]);for(const s of src)rows.push([c(s,'tx',7)])}
  const S=[{name:en('계산서'),cols:[30,20,13,2.5,30,16,11],one:rows.length<75,rows}];
  const tbl2=tbl&&{name:'비교표',...tbl},tb=[...lists,...(tbl2?[tbl2]:[])];for(const t0 of tb){const t={name:t0.name,head:t0.head.map(en),rows:t0===tbl2?t0.rows.map(r=>r.map(en)):t0.rows},w=autoW([t.head,...t.rows],11);const k=t.head.length;S.push({name:en(t.name),cols:w,land:w.reduce((a,b)=>a+b,0)>100,head:4,rows:[[c(title,'title',k)],[c(t.name,'sec',k)],[],...grid(t.head,t.rows)]})}
