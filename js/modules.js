@@ -1,7 +1,8 @@
 // 설계검토 모듈 정의. 표(tables)의 계산열과 점검항목(checks)을 데이터로 적는다.
 // 열: [키, 이름, 단위, 형식] 형식 = 't'|'n'|[선택지]|함수(r,K,ctx)  / 판정열은 [등급, 글자]를 돌려준다.
 import * as E from './engine.js';
-import {PIPE,CITY} from './data.js';
+import {PIPE} from './data.js';
+import {ALLC,BZ,out} from './climate.js';
 import {judge} from './tools.js';
 const w={ok:'적합',warn:'확인',bad:'부적합'};
 const j=(K,id,v)=>{const l=judge(K,id,v);return l?[l,w[l]]:null};
@@ -9,16 +10,17 @@ const N=x=>+x||0, has=x=>x!==''&&x!=null&&isFinite(x);
 const worst=a=>{a=a.filter(Boolean);return a.find(x=>x[0]==='bad')||a.find(x=>x[0]==='warn')||a[0]||null};
 const agg=(R,k,f)=>{const v=R.map(r=>r[k]).filter(x=>typeof x==='number'&&isFinite(x));return v.length?Math[f](...v):NaN};
 const sum=(R,k)=>R.reduce((a,r)=>a+N(r[k]),0);
+const oc=r=>{if(r._o)return r._o;const c=out(r.bz||BZ[0],r.city);return c&&[c.db,c.wb,c.h,c.rh]};
 export const MODULES=[
 {id:'A',name:'부하·장비용량',tables:[
  {id:'z',name:'실별 부하와 풍량',cols:[['nm','실명','','t'],['sys','계통','','t'],['A','면적','m²','n'],['H','층고','m','n'],['P','인원','인','n'],['ts','실온 냉방','℃','n'],['qs','현열','kW','n'],['ql','잠열','kW','n'],['qh','난방부하','kW','n'],['tsa','취출온도','℃','n'],['ach','요구 환기','회/h','n'],['oa','외기 도서','CMH','n'],['sa','급기 도서','CMH','n'],
   ['wm','원단위','W/m²',r=>(N(r.qs)+N(r.ql))*1000/r.A,0],['shf','SHF','',r=>r.qs/(N(r.qs)+N(r.ql)),2],['need','필요풍량','CMH',(r,K)=>Math.max(r.qs/(K.rho_a.lo*K.cp_a.lo*(r.ts-r.tsa))*3600||0,N(r.ach)*r.A*r.H),0],['x','풍량비','',r=>r.sa/r.need,2],['noa','필요외기','CMH',(r,K)=>(K.rp.lo*N(r.P)+K.ra.lo*r.A)*3.6,0],['xo','외기비','',r=>r.oa/r.noa,2],['jd','판정','',(r,K)=>worst([j(K,'x_oa',r.xo),j(K,'x_air',r.x),j(K,'w_m2',r.wm),j(K,'shf',r.shf)])]],
   init:[['사무실-1','AHU-1',120,2.8,12,26,14.5,3.2,9.8,15,'',600,4200],['클린룸-1','AHU-1',80,3,4,23,12,1,4,16,20,1200,4800]]},
- {id:'s',name:'계통별 장비용량',cols:[['nm','계통','','t'],['city','외기조건 지역','',Object.keys(CITY)],['ts','실온 냉방','℃','n'],['rs','습도 냉방','%','n'],['tw','실온 난방','℃','n'],['rw','습도 난방','%','n'],['mg','여유율','%','n'],['ca','장비 풍량','CMH','n'],['cc','장비 냉방','kcal/h','n'],['ch','장비 난방','kcal/h','n'],
+ {id:'s',name:'계통별 장비용량',cols:[['nm','계통','','t'],['city','외기조건 지역','',ALLC],['ts','실온 냉방','℃','n'],['rs','습도 냉방','%','n'],['tw','실온 난방','℃','n'],['rw','습도 난방','%','n'],['mg','여유율','%','n'],['ca','장비 풍량','CMH','n'],['cc','장비 냉방','kcal/h','n'],['ch','장비 난방','kcal/h','n'],['bz','외기 기준','',BZ],
   ['need','필요풍량','CMH',(r,K,c)=>sum(c.z.filter(z=>z.sys===r.nm),'need'),0],['oa','외기량','CMH',(r,K,c)=>sum(c.z.filter(z=>z.sys===r.nm),'oa'),0],
-  ['qoc','외기 냉방','kW',(r,K)=>{const o=r._o||CITY[r.city];if(!o)return NaN;const a=r._o?E.airRH(o[0],o[1]):E.airFrom('db',o[0],'wb',o[1]);return Math.max(0,K.rho_a.lo*r.oa/3600*(a.h-E.airRH(r.ts,r.rs).h))},1],['qoh','외기 난방','kW',(r,K)=>{const o=r._o||CITY[r.city];return Math.max(0,K.rho_a.lo*K.cp_a.lo*r.oa/3600*(r.tw-o[2]))},1],
-  ['nc','필요 냉방','kcal/h',(r,K,c)=>{const z=c.z.filter(z=>z.sys===r.nm);return(sum(z,'qs')+sum(z,'ql')+r.qoc)*(1+N(r.mg)/100)*E.KCAL},0],['nh','필요 난방','kcal/h',(r,K,c)=>(sum(c.z.filter(z=>z.sys===r.nm),'qh')+r.qoh)*(1+N(r.mg)/100)*E.KCAL,0],['hum','가습량','kg/h',(r,K)=>{const o=r._o||CITY[r.city];return Math.max(0,K.rho_a.lo*r.oa*(E.airRH(r.tw,r.rw).w-E.airRH(o[2],o[3]).w))},1],['hp','실외기 환산','HP',(r,K)=>Math.max(r.nc/K.hp_c.lo,r.nh/K.hp_h.lo),1],['hp24','냉방 2,400 기준','HP',r=>r.nc/2400,1],
-  ['xa','풍량비','',r=>has(r.ca)?r.ca/r.need:NaN,2],['xc','냉방비','',r=>has(r.cc)?r.cc/r.nc:NaN,2],['xh','난방비','',r=>has(r.ch)?r.ch/r.nh:NaN,2],['jd','판정','',(r,K)=>worst(['xa','xc','xh'].map(k=>cap(K,r[k])))]],
+  ['qoc','외기 냉방','kW',(r,K)=>{const o=oc(r);if(!o)return NaN;const a=r._o?E.airRH(o[0],o[1]):E.airFrom('db',o[0],'wb',o[1]);return Math.max(0,K.rho_a.lo*r.oa/3600*(a.h-E.airRH(r.ts,r.rs).h))},1],['qoh','외기 난방','kW',(r,K)=>{const o=oc(r);if(!o)return NaN;return Math.max(0,K.rho_a.lo*K.cp_a.lo*r.oa/3600*(r.tw-o[2]))},1],
+  ['nc','필요 냉방','kcal/h',(r,K,c)=>{const z=c.z.filter(z=>z.sys===r.nm);return(sum(z,'qs')+sum(z,'ql')+r.qoc)*(1+N(r.mg)/100)*E.KCAL},0],['nh','필요 난방','kcal/h',(r,K,c)=>(sum(c.z.filter(z=>z.sys===r.nm),'qh')+r.qoh)*(1+N(r.mg)/100)*E.KCAL,0],['hum','가습량','kg/h',(r,K)=>{const o=oc(r);if(!o||!isFinite(o[3]))return NaN;return Math.max(0,K.rho_a.lo*r.oa*(E.airRH(r.tw,r.rw).w-E.airRH(o[2],o[3]).w))},1],['hp','실외기 환산','HP',(r,K)=>Math.max(r.nc/K.hp_c.lo,r.nh/K.hp_h.lo),1],['hp24','냉방 2,400 기준','HP',r=>r.nc/2400,1],
+  ['xa','풍량비','',r=>has(r.ca)?r.ca/r.need:NaN,2],['xc','냉방비','',r=>has(r.cc)?r.cc/r.nc:NaN,2],['xh','난방비','',r=>has(r.ch)?r.ch/r.nh:NaN,2],['jd','판정','',(r,K)=>worst([oc(r)?null:['warn','이 기준에 없는 도시'],...['xa','xc','xh'].map(k=>cap(K,r[k]))])]],
   init:[['AHU-1','서울',26,50,22,40,10,9500,50000,35000]]}],
  checks:[['설계조건','외기 설계조건과 위험률','지역값 또는 발주처 기준과 일치하는지'],['설계조건','실내 온습도와 습도 관리 방식','상한만, 하한만, 범위 관리 중 무엇인지 명기'],['설계조건','운전시간, 용도, 재실인원 근거','인원밀도 근거, 24시간·간헐 구분'],['외피','벽·지붕·유리 열관류율','건축 단열 사양과 일치'],['외피','일사와 침입외기','방위별 유리, 차양, 환기횟수법 또는 틈새법'],['내부발열','조명·기기·공정 발열 근거','장비 목록, 동시사용률'],
   ['부하','실 냉방 원단위 최대','용도에 맞는 범위인지','w_m2',c=>agg(c.z,'wm','max')],['부하','현열비 최소','제습 필요 여부','shf',c=>agg(c.z,'shf','min')],['풍량','설계/필요 풍량 최소','현열과 환기횟수 중 큰 값 대비','x_air',c=>agg(c.z,'x','min')],['풍량','설계/필요 풍량 최대','과대 시 반송동력 증가','x_air',c=>agg(c.z,'x','max')],['외기','설계/필요 외기 최소','법정 환기량, 양압용 외기와도 비교','x_oa',c=>agg(c.z,'xo','min')],['장비','풍량비 최소','','x_cap',c=>agg(c.s,'xa','min')],['장비','냉방능력비 최소','외기부하 포함, 단위 혼용 확인','x_cap',c=>agg(c.s,'xc','min')],['장비','난방능력비 최소','예열·가습 포함','x_cap',c=>agg(c.s,'xh','min')],['장비','여유율 중복 적용','부하 여유와 장비 여유 구분','m_load',c=>agg(c.s,'mg','max')/100],['기타','재열과 가습','습도 제어 실의 재열, 가습기 용량'],['기타','도어 개폐·틈새 수분','제습 실은 순간/시간평균 전제 명기']]},

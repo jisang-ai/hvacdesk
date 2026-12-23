@@ -1,5 +1,5 @@
 // 항상 최신 파일을 먼저 받고, 통신이 끊겼을 때만 저장본을 쓴다
-const C='note-v1',FILES=['./','css/app.css','icons/180.png','icons/192.png','icons/512.png','index.html','js/app.js','js/chart.js','js/data.js','js/engine.js','js/host.js','js/modules.js','js/props.js','js/review.js','js/store.js','js/tools.js','js/ui.js','js/vendor/xlsx.js','manifest.webmanifest'];
+const C='note-v1',FILES=['./','css/app.css','icons/180.png','icons/192.png','icons/512.png','index.html','js/app.js','js/chart.js','js/climate.js','js/data.js','js/elec.js','js/engine.js','js/host.js','js/modules.js','js/props.js','js/review.js','js/store.js','js/tools.js','js/ui.js','js/xls.js','manifest.webmanifest'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>Promise.all(FILES.map(f=>fetch(f,{cache:'no-cache'}).then(r=>r.ok&&!r.redirected&&c.put(f,r)).catch(()=>{})))))});self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin||/^\/(api|_blob|cdn-cgi)\//.test(u.pathname))return;
  e.respondWith(fetch(e.request).then(r=>{if(r.ok&&r.type==='basic'&&!r.redirected){const k=r.clone();e.waitUntil(caches.open(C).then(c=>c.put(e.request,k)))}return r}).catch(async x=>(await caches.match(e.request))||Promise.reject(x)))});

@@ -2,7 +2,9 @@
 import {MODULES,isCalc,blank,seed,calc} from './modules.js';
 import {range} from './tools.js';
 import {all,get,put,del,uid} from './store.js';
-import {esc,$,W,today,toast,save,lib,num} from './ui.js';
+import {esc,$,W,today,toast,save,num} from './ui.js';
+import {BZ,src} from './climate.js';
+import {book,c,wide} from './xls.js';
 const HD=[['name','프로젝트명'],['sub','검토 대상 (도서·계통)'],['by','설계사'],['rev','검토자'],['stage','단계'],['date','검토일']];
 const STAGE=['기본설계','실시설계','시공도서','장비승인','준공·TAB'];
 const n=(v,d)=>typeof v!=='number'||!isFinite(v)?'–':v.toLocaleString('ko-KR',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -37,10 +39,16 @@ export function issues(p,K){const o=[];for(const m of MODULES){if(!p.m?.[m.id])c
  const s={bad:0,warn:1,ok:2};return o.sort((a,b)=>s[a.l]-s[b.l])}
 const fn=p=>(p.name||'설계검토').replace(/[\\/:*?"<>|]+/g,'_');
 const sheets=(p,K)=>MODULES.filter(m=>p.m?.[m.id]).map(m=>{const r=calc(m,p.m[m.id],K),A=[];for(const t of m.tables){A.push([t.name],t.cols.map(c=>c[1]+(c[2]?` (${c[2]==='비율'?'%':c[2]})`:'')));for(const x of r.ctx[t.id])A.push(t.cols.map(c=>{const v=x[c[0]];return Array.isArray(v)?v[1]:typeof v==='number'?(isFinite(v)?+(c[2]==='비율'&&isCalc(c)?v*100:v).toFixed(4):''):v??''}));A.push([])}A.push(['점검표'],['구분','항목','기준','검토값','판정','의견']);for(const c of r.checks)A.push([c.g,c.name,c.k?(c.k.unit==='건'?'0 건':range(c.k)):'',c.k?val(c.v,c.k):'',W[c.fin]||(c.fin==='na'?'해당없음':'미검토'),c.memo]);return[m.name,A]});
-async function xlsx(p,K){try{await lib('js/vendor/xlsx.js',()=>window.XLSX)}catch{return toast('Excel 변환 도구를 불러오지 못했습니다.')}
- const X=window.XLSX,wb=X.utils.book_new(),add=(nm,A)=>{const ws=X.utils.aoa_to_sheet(A),w=[];A.forEach(r=>r.forEach((c,i)=>{if(r.length>1)w[i]=Math.min(46,Math.max(w[i]||9,[...String(c??'')].reduce((a,ch)=>a+(ch>'~'?2:1),2)))}));ws['!cols']=w.map(x=>({wch:x||9}));X.utils.book_append_sheet(wb,ws,nm.replace(/[·\/]/g,'_'))};
- add('검토의견서',[['설계 검토의견서'],...HD.map(([k,l])=>[l,p[k]||'']),[],['번호','모듈','항목','판정','검토값과 의견'],...issues(p,K).map((x,i)=>[i+1,x.mod,x.t,W[x.l],x.d])]);for(const[nm,A]of sheets(p,K))add(nm,A);
- save(fn(p)+'_검토서.xlsx',new Blob([X.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}))}
+function xlsx(p,K){const I=issues(p,K),t=tally(p,K),S=[],hd=(a,b)=>[c(a[1],'lb'),c(p[a[0]]||'','tx',2,{t:1}),c(b[1],'lb'),c(p[b[0]]||'','tx',2,{t:1})];
+ const R=[[c('설계 검토의견서','title',6)],[],hd(HD[0],HD[1]),hd(HD[2],HD[3]),hd(HD[4],HD[5]),[],[c('판정 요약','sec',6)],[c('구분','th'),c('부적합','th'),c('확인','th'),c('적합','th'),c('미검토','th',2)],[c('건수','lb'),c(t.bad,'bad'),c(t.warn,'warn'),c(t.ok,'ok'),c(t.none,'c',2)],[],[c('검토의견','sec',6)],[c('번호','th'),c('모듈','th'),c('항목','th'),c('판정','th'),c('검토값과 의견','th'),c('설계사 회신','th')],...I.map((x,i)=>[c(i+1,'c'),c(x.mod),c(x.t),c(W[x.l],x.l),c(x.d,'tx',1,{t:1}),c('')])];
+ if(!I.length)R.push([c('부적합·확인 항목 없음','c',6)]);
+ const zs=(p.m?.A?.t?.s||[]).filter(r=>r.nm).map(r=>r.bz||BZ[0]);if(zs.length)R.push([],[c('외기조건 근거','sec',6)],...[...new Set(zs)].flatMap(src).map(x=>[c(x,'tx',6)]));
+ S.push({name:'검토의견서',cols:[13,17,30,12,56,24],land:true,rows:R});
+ const C=[[c('점검표','title',7)],[],['모듈','구분','항목','기준','검토값','판정','의견'].map(x=>c(x,'th'))];
+ for(const m of MODULES){if(!p.m?.[m.id])continue;const r=calc(m,p.m[m.id],K);for(const x of r.checks)C.push([c(m.name),c(x.g),c(x.name),c(x.k?(x.k.unit==='건'?'0 건':range(x.k)):'','c',1,{t:1}),c(x.k?val(x.v,x.k):'','c',1,{t:1}),c(W[x.fin]||(x.fin==='na'?'해당없음':'미검토'),x.fin||'na'),c(x.memo||'','tx',1,{t:1})]);
+  const N=Math.max(...m.tables.map(t=>t.cols.length)),w=Array(N).fill(9),A=[[c(m.name,'title',N)]];for(const tb of m.tables){A.push([],[c(tb.name,'sec',N)],tb.cols.map((q,k)=>{const l=q[1]+(q[2]?`\n(${q[2]==='비율'?'%':q[2]})`:'');w[k]=Math.max(w[k],...l.split('\n').map(z=>wide(z)+2));return c(l,'th')}));for(const x of r.ctx[tb.id])A.push(tb.cols.map((q,k)=>{const v=x[q[0]];if(Array.isArray(v)){w[k]=Math.max(w[k],Math.min(24,wide(v[1])+3));return c(v[1],v[0])}const calcd=isCalc(q),y=typeof v==='number'?(isFinite(v)?(calcd?n(q[2]==='비율'?v*100:v,q[4]??2):v):''):v??'';w[k]=Math.max(w[k],Math.min(24,wide(y)+3));return c(y,calcd?'num':q[3]==='n'?'inp':'tx')}))}
+  S.push({name:m.name,cols:w,land:true,rows:A})}
+ S.splice(1,0,{name:'점검표',cols:[17,14,34,17,16,11,44],land:true,head:3,rows:C});save(fn(p)+'_검토서.xlsx',book(S));toast('Excel 검토서를 저장했습니다.')}
 function html(p,K){const tb=R=>`<table>${R.map((r,i)=>`<tr>${r.map(c=>`<${i?'td':'th'}>${esc(c)}</${i?'td':'th'}>`).join('')}</tr>`).join('')}</table>`,I=issues(p,K);
  const S=sheets(p,K).map(([nm,A])=>{let o=`<h2>${esc(nm)}</h2>`,b=[];const fl=()=>{if(b.length)o+=tb(b);b=[]};for(const r of A){if(r.length===0)fl();else if(r.length===1){fl();o+=`<h3>${esc(r[0])}</h3>`}else b.push(r)}fl();return o}).join('');
  save(fn(p)+'_검토의견서.html',new Blob([`<!DOCTYPE html><html lang="ko"><meta charset="utf-8"><title>${esc(fn(p))} 검토의견서</title><style>@page{size:A4 landscape;margin:12mm}body{font:13px/1.5 'Malgun Gothic',sans-serif;color:#111;margin:24px}h1{font-size:24px}h2{font-size:17px;margin:26px 0 6px;break-after:avoid}h3{font-size:14px;margin:14px 0 4px;break-after:avoid}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:4px 6px;text-align:left;font-size:12.5px}th{background:#eee}tr{break-inside:avoid}</style><h1>설계 검토의견서</h1>${tb([HD.map(x=>x[1]),HD.map(x=>p[x[0]]||'')])}<h2>검토의견</h2>${I.length?tb([['번호','모듈','항목','판정','검토값과 의견'],...I.map((x,i)=>[i+1,x.mod,x.t,W[x.l],x.d])]):'<p>부적합·확인 항목 없음</p>'}${S}</html>`],{type:'text/html'}));toast('내려받은 문서를 브라우저로 열어 인쇄하면 PDF로 저장됩니다.')}
