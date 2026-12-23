@@ -1,3 +1,4 @@
+import {en,enS} from './terms.js';
 // 서식이 있는 Excel(xlsx) 파일을 직접 만든다. 테두리, 제목, 색, 인쇄 설정, 그림까지 지원한다.
 const X=s=>String(s??'').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const col=i=>{let s='';for(i++;i;i=Math.floor((i-1)/26))s=String.fromCharCode(65+(i-1)%26)+s;return s};
@@ -37,7 +38,9 @@ export function book(sheets){const xf=['0|0|0|left|0|center'],xi=(s,d)=>{const[f
   ['xl/_rels/workbook.xml.rels',`${H}<Relationships xmlns="${P}">${W.map((_,i)=>`<Relationship Id="rId${i+1}" Type="${R}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${W.length+1}" Type="${R}/styles" Target="styles.xml"/></Relationships>`],['xl/styles.xml',styles],...parts])}
 
 /* 자주 쓰는 틀 */
-export const c=(v,s='tx',n=1,o={})=>({v,s,n,...o});
+// 제목·머리말·판정·선택값 칸은 기술 용어로 바꾸고, 사용자가 적은 글(tx)은 그대로 둔다
+const EN=new Set(['title','sec','th','lb','inc','res','big','num','c','ok','warn','bad','na']);
+export const c=(v,s='tx',n=1,o={})=>({v:EN.has(s)?en(v):v,s,n,...o});
 export const isNum=v=>typeof cv(v).v==='number';
 // 머리행과 자료행으로 표를 만들고 열 너비를 정한다
 export const autoW=(rows,lo=9,hi=34)=>{const w=[];for(const r of rows)r.forEach((v,i)=>{w[i]=Math.min(hi,Math.max(w[i]||lo,wide(v)+3))});return w};
@@ -46,9 +49,9 @@ export const grid=(head,rows)=>[head.map(h=>c(h,'th')),...rows.map(r=>head.map((
 export function toolBook({title,desc,date,inputs,result,checks,steps,src,lists,tbl}){const W={ok:'적합',warn:'확인',bad:'부적합'},rows=[[c(title,'title',7)],[c(desc,'note',7)],[],[c('프로젝트','lb'),c('','tx',2),null,c('작성일','lb'),c(date,'c',2,{t:1})],[c('실·계통','lb'),c('','tx',2),null,c('작성 / 검토','lb'),c('','tx',2)],[],
   [c('입력 조건','sec',3),null,c('계산 결과','sec',3)],[c('항목','th'),c('값','th'),c('단위','th'),null,c('항목','th'),c('값','th'),c('단위','th')]];
  for(let i=0;i<Math.max(inputs.length,result.length);i++){const a=inputs[i],b=result[i];rows.push([...(a?[c(a[0],'lb'),c(a[1],isNum(a[1])?'inp':'inc'),c(a[2],'c')]:[null,null,null]),null,...(b?[c(b[0],'lb'),c(b[1],b[3]?'big':'res'),c(b[2],'c')]:[])])}
- if(checks.length){rows.push([],[c('판정','sec',7)],[c('구분','th'),c('내용','th',6)]);for(const[l,m]of checks)rows.push([c(W[l],l),c(m,'tx',6)])}
- if(steps.length){rows.push([],[c('계산 과정','sec',7)]);steps.forEach((s,i)=>rows.push([c(i+1,'c'),c(s,'tx',6)]))}
+ if(checks.length){rows.push([],[c('판정','sec',7)],[c('판정','th'),c('내용','th',6)]);for(const[l,m]of checks)rows.push([c(W[l],l),c(m,'tx',6)])}
+ if(steps.length){rows.push([],[c('계산 과정','sec',7)]);steps.forEach((s,i)=>rows.push([c(i+1,'c'),c(enS(s),'tx',6)]))}
  if(src.length){rows.push([],[c('근거','sec',7)]);for(const s of src)rows.push([c(s,'tx',7)])}
- const S=[{name:'계산서',cols:[25,16,11,2.5,25,16,11],one:rows.length<75,rows}];
- const tb=[...lists,...(tbl?[{name:'비교표',...tbl}]:[])];for(const t of tb){const w=autoW([t.head,...t.rows],11);const k=t.head.length;S.push({name:t.name,cols:w,land:w.reduce((a,b)=>a+b,0)>100,head:4,rows:[[c(title,'title',k)],[c(t.name,'sec',k)],[],...grid(t.head,t.rows)]})}
+ const S=[{name:en('계산서'),cols:[30,20,13,2.5,30,16,11],one:rows.length<75,rows}];
+ const tbl2=tbl&&{name:'비교표',...tbl},tb=[...lists,...(tbl2?[tbl2]:[])];for(const t0 of tb){const t={name:t0.name,head:t0.head.map(en),rows:t0===tbl2?t0.rows.map(r=>r.map(en)):t0.rows},w=autoW([t.head,...t.rows],11);const k=t.head.length;S.push({name:en(t.name),cols:w,land:w.reduce((a,b)=>a+b,0)>100,head:4,rows:[[c(title,'title',k)],[c(t.name,'sec',k)],[],...grid(t.head,t.rows)]})}
  return book(S)}

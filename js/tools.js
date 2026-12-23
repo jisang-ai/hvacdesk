@@ -2,14 +2,15 @@
 import * as E from './engine.js';
 import {PIPE,DUCTM,INSM,EMIT,WALLM,USE,ACT} from './data.js';
 import {SQ,LAY,kT,kG,iz,MCCB,QUICK,WIRE,TR,pe,vd,SRC} from './elec.js';
+import {en} from './terms.js';
 import {BZ,LAW,cities,out,src,warn5} from './climate.js';
 export const n=(x,d=1)=>x==null||!isFinite(x)?'–':Number(x).toLocaleString('ko-KR',{minimumFractionDigits:d,maximumFractionDigits:d});
 const s3=x=>!isFinite(x)?'–':Math.abs(x)>=1000?n(x,0):Math.abs(x)>=100?n(x,1):Math.abs(x)>=1?n(x,2):n(x,4);
 const ks=o=>Object.keys(o);
 // 기준 판정: 값이 K 범위를 벗어나면 기준=bad, 참고=warn
 export function judge(K,id,v){const k=K[id];if(!k||!isFinite(v))return null;const e=1e-9;return(k.lo==null||v>=k.lo-e)&&(k.hi==null||v<=k.hi+e)?'ok':k.kind==='기준'?'bad':'warn'}
-export const range=k=>{const p=k.unit==='비율',f=x=>p?n(x*100,0):String(x),u=p?' %':k.unit==='-'?'':' '+k.unit;return k.lo!=null&&k.hi!=null?`${f(k.lo)}~${f(k.hi)}${u}`:k.lo!=null?(k.kind==='상수'?'':'≥ ')+f(k.lo)+u:k.hi!=null?'≤ '+f(k.hi)+u:'-'};
-const ck=(K,id,v,d=2,name)=>{const l=judge(K,id,v),p=K[id].unit==='비율';return l&&[l,`${name||K[id].name} ${p?n(v*100,0)+' %':n(v,d)} (기준 ${range(K[id])})`]};
+export const range=k=>{const p=k.unit==='비율',f=x=>p?n(x*100,0):String(x),u=p?' %':k.unit==='-'?'':' '+en(k.unit);return k.lo!=null&&k.hi!=null?`${f(k.lo)}~${f(k.hi)}${u}`:k.lo!=null?(k.kind==='상수'?'':'≥ ')+f(k.lo)+u:k.hi!=null?'≤ '+f(k.hi)+u:'-'};
+const ck=(K,id,v,d=2,name)=>{const l=judge(K,id,v),p=K[id].unit==='비율';return l&&[l,`${en(name||K[id].name)} ${p?n(v*100,0)+' %':n(v,d)} (기준 ${range(K[id])})`]};
 const need=(c,m)=>c?null:['bad',m];
 
 /* 공통 입력 조각 */

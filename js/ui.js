@@ -1,4 +1,5 @@
 // 화면 공통 조각
+import {en} from './terms.js';
 export const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 export const W={ok:'적합',warn:'확인',bad:'부적합'};
@@ -9,5 +10,5 @@ let dl;export async function save(filename,data){dl??=window.claude?.use?window.
  if(!d&&!window.claude){const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),20000);return}
  if(!d){toast('이 화면에서는 파일 저장을 쓸 수 없습니다.');return}try{await d.save({filename,data});}catch{toast('저장하지 않았습니다.')}}
 export const csv=R=>new Blob(['\ufeff'+R.map(r=>r.map(c=>{c=String(c??'');return/[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(',')).join('\r\n')],{type:'text/csv'});
-export const table=(t,hit)=>`<div class="scroll"><table><thead><tr>${t.head.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map(r=>`<tr${r.includes('선정')?' class="hit"':''}>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+export const table=(t,hit)=>`<div class="scroll"><table><thead><tr>${t.head.map(h=>`<th scope="col">${esc(en(h))}</th>`).join('')}</tr></thead><tbody>${t.rows.map(r=>`<tr${r.includes('선정')?' class="hit"':''}>${r.map(c=>`<td>${esc(en(c))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 export const num=v=>{if(typeof v==='number')return v;v=String(v??'').replace(/,/g,'').replace(/−/g,'-').trim();return v===''?NaN:Number(v)};
