@@ -1,0 +1,105 @@
+// 화면 전환과 도구·기준값·자료실·기록 화면
+import {CATS,K0,BOOK,STUDY,NOTES,LOG,VERSION} from './data.js';
+import {TOOLS,range} from './tools.js';
+import * as E from './engine.js';
+import {REFR} from './props.js';
+import {pwa,STATIC} from './host.js';
+import {local,all,get,put,del,uid,onStore,connect,state} from './store.js';
+import {esc,$,$$,W,today,toast,copy,save,csv,table,num} from './ui.js';
+import {chartPage} from './chart.js';
+import {reviewList,reviewPage} from './review.js';
+
+/* 기준값 = 기본값 + 내가 고친 값 */
+export const K={};
+function loadK(){const o=Object.fromEntries(all('consts').map(c=>[c.id,c]));for(const[id,g,name,lo,hi,unit,kind,memo]of K0){const c=o[id];K[id]={id,g,name,lo:c?c.lo:lo,hi:c?c.hi:hi,unit,kind,memo,lo0:lo,hi0:hi,mod:!!c}}}
+loadK();
+const main=$('#main');
+
+/* 메뉴 */
+const TOP=[['home','습공기선도'],['review','설계검토'],['base','기준값'],['library','자료실'],['saved','계산 기록']];
+function nav(q=''){const cur=location.hash.slice(1)||'home',on=h=>cur===h||(h==='review'&&cur.startsWith('review'))?' aria-current="page"':'';q=q.trim().toLowerCase();
+ const hit=t=>!q||q.split(/\s+/).every(w=>(t.name+t.desc+CATS.find(c=>c[0]===t.cat)[1]).toLowerCase().includes(w));
+ $('#links').innerHTML=(q?'':`<div class="top">${TOP.map(([h,l])=>`<a href="#${h}"${on(h)}>${l}</a>`).join('')}${state.login?'<a href="/login">동기화 로그인</a>':''}</div>`)+(CATS.map(([id,l])=>{const T=TOOLS.filter(t=>t.cat===id&&hit(t));return T.length?`<details class="grp"${q||T.some(t=>cur==='t-'+t.id)||local.get('g.'+id,id==='load'||id==='duct')?' open':''} data-g="${id}"><summary>${l}</summary>${T.map(t=>`<a href="#t-${t.id}"${on('t-'+t.id)}>${esc(t.name)}</a>`).join('')}</details>`:''}).join('')||'<p style="padding:10px">맞는 도구가 없습니다.</p>')}
+$('#find').oninput=e=>nav(e.target.value);
+$('#find').onkeydown=e=>{if(e.key==='Enter'){const a=$('#links a');if(a){location.hash=a.getAttribute('href');e.target.value='';nav()}}};
+$('#links').addEventListener('click',e=>{const s=e.target.closest('summary');if(s&&!$('#find').value){const d=s.parentNode;local.set('g.'+d.dataset.g,!d.open)}if(e.target.closest('a'))$('#find').value=''});
+const drawer=o=>{$('#tabm').toggleAttribute('data-on',o);$('#nav').classList.toggle('on',o);$('#menu').setAttribute('aria-expanded',o)};
+$('#menu').onclick=()=>drawer(!$('#nav').classList.contains('on'));
+$('#tabm').onclick=()=>$('#menu').click();
+document.addEventListener('keydown',e=>{if(e.key==='Escape')drawer(false)});
+main.addEventListener('pointerdown',()=>drawer(false));
+
+/* 도구 화면 */
+const defs=t=>{const i={};for(const[k,,,d,o]of t.in)i[k]=o?.rows?o.init.map(r=>Object.fromEntries(o.rows.map((c,j)=>[c[0],r[j]]))):d;if(t.id==='ehp')i.hk=K.hp_c.lo;return i};
+const opts=(a,v)=>a.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
+export const chkList=c=>(c=(c||[]).filter(Boolean)).length?`<ul class="chk">${c.map(([l,m])=>`<li><span class="tag ${l}">${W[l]}</span><span>${esc(m)}</span></li>`).join('')}</ul>`:'';
+function field([k,l,u,d,o={}],s){const id='i-'+k,v=s[k];
+ if(o.rows)return`<div class="w"><h3 style="margin-bottom:6px">${esc(l)}</h3><div class="scroll rows"><table><thead><tr>${o.rows.map(c=>`<th scope="col">${esc(c[1])}</th>`).join('')}<th><span class="sr">삭제</span></th></tr></thead><tbody>${v.map((r,i)=>`<tr>${o.rows.map(c=>`<td data-l="${esc(c[1])}">${c[3]?`<select id="${id}-${i}-${c[0]}" data-r="${k}" data-i="${i}" data-c="${c[0]}" aria-label="${esc(c[1])}">${opts(c[3],String(r[c[0]]))}</select>`:`<input id="${id}-${i}-${c[0]}" data-r="${k}" data-i="${i}" data-c="${c[0]}" value="${esc(r[c[0]])}" class="${typeof c[2]==='string'?'tx':''}"${typeof c[2]==='string'?'':' inputmode="decimal"'} autocomplete="off" aria-label="${esc(c[1])}">`}</td>`).join('')}<td class="bt"><button class="del" data-x="${k}" data-i="${i}" aria-label="${i+1}행 삭제">✕</button></td></tr>`).join('')}</tbody></table></div><button class="b" data-add="${k}" style="margin-top:6px">행 추가</button></div>`;
+ if(o.seg)return`<fieldset class="f w"><legend>${esc(l)}</legend><div class="seg">${o.opt.map((x,j)=>`<label><input type="radio" name="${id}" id="${id}-${j}" data-k="${k}" value="${esc(x)}"${x===v?' checked':''}><span>${esc(x)}</span></label>`).join('')}</div></fieldset>`;
+ if(o.opt)return`<label class="f" for="${id}"><span>${esc(l)}</span><select id="${id}" data-k="${k}">${opts(o.opt,v)}</select></label>`;
+ return`<label class="f" for="${id}"><span>${esc(l)}${o.hint?` <i>(${esc(o.hint)})</i>`:''}</span><span class="in"><input id="${id}" data-k="${k}" value="${esc(v)}" autocomplete="off"${/℃|^m$|mm$/.test(u)?'':' inputmode="decimal"'}>${u?`<b>${esc(u)}</b>`:''}</span></label>`}
+const parse=(t,s)=>{const i={};for(const[k,,,,o]of t.in){const v=s[k];i[k]=o?.opt?v:o?.rows?v.map(r=>Object.fromEntries(o.rows.map(c=>[c[0],c[3]||typeof c[2]==='string'?r[c[0]]:num(r[c[0]])]))):num(v)}return i};
+export function runTool(t,s){try{const i=parse(t,s),miss=t.in.filter(([k,,,,o])=>!o?.opt&&!o?.rows&&!(o?.when&&!o.when(i))&&!isFinite(i[k])).map(x=>x[1]);const r=t.run(i,K);if(miss.length)r.chk=[['warn','빈 칸이나 숫자가 아닌 값: '+miss.join(', ')],...(r.chk||[])];return r}catch(e){return{main:[['결과','–','']],chk:[['bad','입력값으로는 계산할 수 없습니다. 값의 범위를 확인하세요.']]}}}
+function phChart({rf,pts}){const D=REFR[rf].filter(r=>r[4][0]),w=460,h=250,hs=[...D.map(r=>r[3]),...D.map(r=>r[4][0]),...pts.map(p=>p[0])],a=Math.min(...hs)-10,b=Math.max(...hs)+15,ps=D.map(r=>r[1]),lo=Math.log(Math.min(ps[0],pts[0][1]*.8)),hi=Math.log(Math.max(ps.at(-1),pts[1][1]*1.2)),x=v=>14+(v-a)/(b-a)*(w-28),y=p=>h-26-(Math.log(p)-lo)/(hi-lo)*(h-40),L=q=>'M'+q.map(z=>x(z[0]).toFixed(1)+' '+y(z[1]).toFixed(1)).join('L');
+ return`<div class="sec"><h2>P-h 선도</h2><svg viewBox="0 0 ${w} ${h}" style="width:100%;display:block" role="img" aria-label="${esc(rf)} P-h 선도의 냉동사이클"><path d="${L(D.map(r=>[r[3],r[2]]))}" fill="none" stroke="var(--ink)" stroke-width="2"/><path d="${L(D.map(r=>[r[4][0],r[1]]))}" fill="none" stroke="var(--ink)" stroke-width="2"/><path d="${L([...pts,pts[0]])}Z" fill="none" stroke="var(--hot)" stroke-width="3" stroke-linejoin="round"/>${pts.map((p,i)=>`<circle cx="${x(p[0])}" cy="${y(p[1])}" r="4.5" fill="var(--hot)"/><text x="${x(p[0])+(i===0||i===1?9:-9)}" y="${y(p[1])+(i===0||i===3?16:-8)}" text-anchor="${i<2?'start':'end'}" font-size="14" font-weight="600" fill="var(--ink)">${i+1}</text>`).join('')}<text x="${w/2}" y="${h-4}" text-anchor="middle" font-size="13" fill="var(--mut)">엔탈피 kJ/kg (압력은 로그 눈금)</text></svg></div>`}
+function result(r){const mx=Math.max(...(r.bars||[]).map(b=>Math.max(0,b[1])),1e-9);
+ return`<div class="field" aria-live="polite">${r.main.map(([l,v,u])=>`<div><small>${esc(l)||'&nbsp;'}</small><strong>${esc(v)}<em>${esc(u)}</em></strong></div>`).join('')}</div>${chkList(r.chk)}
+ ${r.rows?.length?`<div class="kv">${r.rows.map(([l,v,u])=>`<div><span>${esc(l)}</span><b>${esc(v)} <i>${esc(u)}</i></b></div>`).join('')}</div>`:''}
+ ${r.bars?`<div class="sec"><h2>부하 구성</h2><div class="bars">${r.bars.map(([l,v,t])=>`<div><span>${esc(l)}</span><u style="width:${Math.max(0,v)/mx*100}%"></u><b>${esc(t)}</b></div>`).join('')}</div></div>`:''}${r.ph?phChart(r.ph):''}
+ ${r.tbl?`<div class="sec"><h2>비교표</h2>${table(r.tbl)}</div>`:''}${r.steps?.length?`<div class="sec"><h2>계산 과정</h2><ol class="steps">${r.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></div>`:''}`}
+let cur=null;
+function toolPage(t){const s=cur={t,s:{...defs(t),...local.get('t.'+t.id,{})}}.s;const bk=BOOK.filter(b=>b.tool===t.id);
+ const flat=r=>[[t.name,today()],[],['입력'],...t.in.filter(([k,,,,o])=>!(o?.when&&!o.when(parse(t,s)))).flatMap(([k,l,u,,o])=>o?.rows?[[l],o.rows.map(c=>c[1]),...s[k].map(q=>o.rows.map(c=>q[c[0]]))]:[[l,s[k],u]]),[],['결과'],...r.main,...(r.rows||[]),[],['계산 과정'],...(r.steps||[]).map(x=>[x]),...(r.tbl?[[],r.tbl.head,...r.tbl.rows]:[])];
+ main.innerHTML=`<div class="head"><div><h1>${esc(t.name)}</h1><p>${esc(t.desc)}</p></div><div class="btns"><button class="b p" data-a="save">기록 저장</button><button class="b" data-a="copy">표 복사</button><button class="b" data-a="csv">CSV</button><button class="b x" data-a="reset">처음 값</button></div></div><div class="tool"><div><form class="form" id="form"></form>${t.tip?`<p class="sec mut">${esc(t.tip)}</p>`:''}${bk.length?`<div class="sec"><h2>교재에서 찾기</h2><p class="mut">${bk.map(b=>`${esc(b.f)} ${b.p}쪽부터 (${esc(b.t)})`).join('<br>')}</p></div>`:''}</div><div class="res" id="res"></div></div>`;
+ const form=()=>{const i=parse(t,s);$('#form').innerHTML=t.in.filter(x=>!(x[4]?.when&&!x[4].when(i))).map(x=>field(x,s)).join('')},out=()=>{$('#res').innerHTML=result(runTool(t,s));local.set('t.'+t.id,s)};
+ form();out();$('#form').onsubmit=e=>e.preventDefault();
+ main.oninput=e=>{const d=e.target.dataset;if(d.r){s[d.r][d.i][d.c]=e.target.value;return out()}if(!d.k)return;const o=t.in.find(x=>x[0]===d.k)[4];s[d.k]=e.target.value;if(o?.opt){o.fill?.(e.target.value,s);const f=e.target.id;form();$('#'+f)?.focus()}out()};
+ main.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.add){const o=t.in.find(x=>x[0]===d.add)[4];s[d.add].push(s[d.add].length?{...s[d.add].at(-1)}:Object.fromEntries(o.rows.map((c,j)=>[c[0],o.init[0][j]])));form();out()}if(d.x){s[d.x].splice(+d.i,1);form();out()}
+  if(d.a==='reset'){Object.keys(s).forEach(k=>delete s[k]);Object.assign(s,JSON.parse(JSON.stringify(defs(t))));form();out();toast('처음 값으로 되돌렸습니다.')}
+  if(d.a==='copy')copy(flat(runTool(t,s)).map(r=>r.join('\t')).join('\n'));if(d.a==='csv')save(t.name.replace(/[^\w가-힣]+/g,'_')+'.csv',csv(flat(runTool(t,s))));
+  if(d.a==='save'){const r=runTool(t,s);put('calcs',uid(),{tool:t.id,name:t.name,memo:'',at:today(),ts:Date.now(),s,out:r.main.map(m=>m.filter(Boolean).join(' ')).join(', ')});toast('계산 기록에 저장했습니다.')}}}
+
+/* 기준값 */
+function basePage(){const g=[...new Set(K0.map(k=>k[1]))],pc=k=>k.unit==='비율'?100:1,sh=(k,v)=>v==null?'':E.R1(v*pc(k),6);
+ main.innerHTML=`<div class="head"><div><h1>기준값</h1><p>도구와 설계검토의 판정이 모두 이 값을 씁니다. 고치면 바로 반영됩니다. 기준을 벗어나면 부적합, 참고를 벗어나면 확인으로 표시됩니다.</p></div><button class="b" data-a="csv">CSV</button></div>${g.map(x=>`<section class="sec"><h2>${x}</h2><div class="scroll rows"><table><thead><tr><th scope="col">항목</th><th scope="col">값·하한</th><th scope="col">상한</th><th scope="col">단위</th><th scope="col">성격</th><th scope="col">메모</th><th><span class="sr">되돌리기</span></th></tr></thead><tbody>${Object.values(K).filter(k=>k.g===x).map(k=>`<tr id="k-${k.id}"><td class="wide" style="min-width:210px;padding:6px 8px">${esc(k.name)}</td><td data-l="값·하한" style="width:110px"><input id="lo-${k.id}" data-id="${k.id}" data-w="lo" value="${sh(k,k.lo)}" aria-label="${esc(k.name)} 하한"></td><td data-l="상한" style="width:110px">${k.kind==='상수'?'':`<input id="hi-${k.id}" data-id="${k.id}" data-w="hi" value="${sh(k,k.hi)}" aria-label="${esc(k.name)} 상한">`}</td><td style="text-align:left;padding:6px 8px;white-space:nowrap">${k.unit==='비율'?'%':esc(k.unit)}</td><td style="text-align:left;padding:6px 8px;white-space:nowrap">${k.kind}</td><td style="text-align:left;padding:6px 8px;min-width:220px;font-size:14px" class="mut wide">${esc(k.memo)}</td><td class="bt">${k.mod?`<button class="b x" data-r="${k.id}">되돌리기</button>`:''}</td></tr>`).join('')}</tbody></table></div></section>`).join('')}`;
+ main.onchange=e=>{const{id,w}=e.target.dataset;if(!id)return;const k=K[id],v=e.target.value.trim()===''?null:num(e.target.value)/pc(k);if((v!==null&&!isFinite(v))||(k.kind==='상수'&&!(v>0))){toast('숫자를 넣으세요.');e.target.value=sh(k,k[w]);return}put('consts',id,{lo:w==='lo'?v:k.lo,hi:w==='hi'?v:k.hi});loadK();const y=scrollY;basePage();scrollTo(0,y);toast('기준값을 바꿨습니다.')};
+ main.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.r){del('consts',b.dataset.r);loadK();const y=scrollY;basePage();scrollTo(0,y)}if(b.dataset.a)save('기준값.csv',csv([['분류','항목','하한','상한','단위','성격','메모'],...Object.values(K).map(k=>[k.g,k.name,k.lo,k.hi,k.unit,k.kind,k.memo])]))}}
+
+/* 자료실 */
+let assets=null,edit=null;
+const PDFN=[...new Map(BOOK.map(b=>[b.fi,b.f])).entries()].sort((a,b)=>a[0]-b[0]);
+function libPage(){const F=Object.fromEntries(all('files').map(f=>[f.id,f])),M=all('memos').sort((a,b)=>b.ts-a.ts),G=[...new Set(BOOK.map(b=>b.c))],ln=b=>F['b'+b.fi]?`<a href="/_blob/${esc(F['b'+b.fi].asset)}#page=${b.p}" target="_blank" rel="noopener">${b.p}쪽 열기</a>`:`${b.p}쪽`;
+ main.innerHTML=`<div class="head"><div><h1>자료실</h1><p>직접 정리한 설계 요점${BOOK.length?', 교재 색인':''}, 내 메모를 모아 둡니다.</p></div></div>
+ <section><h2 style="margin-bottom:12px">설계 요점</h2><div class="nt">${NOTES.map(([c,t,l])=>`<article><h3>${esc(t)}</h3><p class="mut" style="font-size:14px">${c}</p><ul>${l.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></article>`).join('')}</div></section>
+ <section class="sec"><h2>내 메모</h2><form id="mf" class="form"><label class="f"><span>제목</span><input class="t" id="m-t" maxlength="80"></label><label class="f"><span>분류</span><select id="m-c">${opts([...CATS.map(c=>c[1]),'기타'],'')}</select></label><label class="f w"><span>내용</span><textarea class="t" id="m-b"></textarea></label><div class="w btns"><button class="b p" type="submit">메모 저장</button>${edit?'<button class="b" type="button" data-a="mc">취소</button>':''}</div></form><div class="list" style="margin-top:14px">${M.map(m=>`<div><div style="flex:1 1 320px"><h3>${esc(m.t)}</h3><p class="mut" style="font-size:14px">${esc(m.c)}, ${esc(m.at)}</p><p class="pre">${esc(m.b)}</p></div><div class="btns"><button class="b" data-e="${m.id}">고치기</button><button class="b x" data-d="${m.id}">삭제</button></div></div>`).join('')||'<p class="mut">저장한 메모가 없습니다. 현장에서 확인한 값이나 회의 결정사항을 적어 두세요.</p>'}</div></section>
+ ${STUDY.length?`<section class="sec"><h2>교육자료</h2><div class="list">${STUDY.map(([t,u])=>`<div><span>${esc(t)}</span><a class="b" href="${u}">문서 열기</a></div>`).join('')}</div></section>`:''}
+ ${BOOK.length?`<section class="sec"><h2>교재 색인</h2><label class="find f" style="max-width:360px;margin:8px 0 12px"><span>주제 찾기</span><input id="bq" class="t" type="search" placeholder="예: 코일, 클린룸, 펌프"></label><div class="scroll"><table><thead><tr><th scope="col">주제</th><th scope="col" style="text-align:left">교재 파일</th><th scope="col">위치</th><th scope="col">도구</th></tr></thead><tbody id="bt">${G.map(g=>BOOK.filter(b=>b.c===g).map(b=>{const t=TOOLS.find(t=>t.id===b.tool);return`<tr data-q="${esc((b.c+b.t+b.f).toLowerCase())}"><td>${esc(b.t)}</td><td style="text-align:left">${esc(b.f)}</td><td style="white-space:nowrap">${ln(b)}</td><td>${b.tool==='chart'?'<a href="#home">습공기선도</a>':t?`<a href="#t-${t.id}">${esc(t.name)}</a>`:''}</td></tr>`}).join('')).join('')}</tbody></table></div></section>`:''}
+ ${BOOK.length?`<section class="sec"><h2>교재 PDF 보관</h2><p class="mut">PDF를 올리면 색인의 쪽수가 바로 여는 링크가 됩니다. 파일당 32 MB까지, 이 비공개 페이지에만 저장됩니다.</p><div class="list">${PDFN.map(([i,l])=>{const f=F['b'+i];return`<div><span>${esc(l)}</span><span class="btns">${f?`<a class="b" href="/_blob/${esc(f.asset)}" target="_blank" rel="noopener">열기</a><button class="b x" data-fd="${i}">삭제</button>`:assets?`<label class="b">PDF 올리기<input class="sr" type="file" accept="application/pdf" data-up="${i}" id="up-${i}"></label>`:'<span class="mut">이 화면에서는 올릴 수 없습니다</span>'}</span></div>`}).join('')}</div></section>`:''}
+ <section class="sec"><h2>업데이트 기록</h2><div class="list">${LOG.map(l=>`<div><b>v${l[0]}</b><span class="mut">${l[1]}</span><span style="flex:1 1 300px">${esc(l[2])}</span></div>`).join('')}</div></section>`;
+ const dr=edit?{...get('memos',edit),id:edit}:local.get('draft',{});if(dr){$('#m-t').value=dr.t||'';$('#m-b').value=dr.b||'';if(dr.c)$('#m-c').value=dr.c}
+ $('#mf').onsubmit=e=>{e.preventDefault();const t=$('#m-t').value.trim(),b=$('#m-b').value.trim();if(!t&&!b)return toast('제목이나 내용을 넣으세요.');put('memos',edit||uid(),{t:t||'제목 없음',c:$('#m-c').value,b,at:today(),ts:Date.now()});edit=null;local.set('draft',{});libPage();toast('메모를 저장했습니다.')};
+ main.oninput=e=>{if(e.target.id==='bq'){const q=e.target.value.trim().toLowerCase();$$('#bt tr').forEach(r=>r.hidden=!r.dataset.q.includes(q))}if(/^m-/.test(e.target.id)&&!edit)local.set('draft',{t:$('#m-t').value,b:$('#m-b').value,c:$('#m-c').value})};
+ main.onchange=async e=>{const i=e.target.dataset.up,f=e.target.files?.[0];if(!i||!f)return;if(f.size>32*1048576)return toast('32 MB보다 큰 파일은 올릴 수 없습니다.');toast('올리는 중입니다. 큰 파일은 시간이 걸립니다.');try{const r=await assets.upload(f);put('files','b'+i,{asset:r.id,name:f.name});libPage();toast('올렸습니다.')}catch(x){toast(x?.message||'올리지 못했습니다.')}};
+ main.onclick=async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.a==='mc'){edit=null;libPage()}if(d.e){edit=d.e;libPage();$('#mf').scrollIntoView();$('#m-b').focus()}if(d.d&&armed(b)){del('memos',d.d);libPage()}if(d.fd&&armed(b)){try{await assets?.delete(get('files','b'+d.fd).asset)}catch{return toast('삭제하지 못했습니다.')}del('files','b'+d.fd);libPage()}}}
+export function armed(b){if(b.dataset.y)return true;b.dataset.y=1;const t=b.textContent;b.textContent='한 번 더 누르면 삭제';b.classList.add('bad');setTimeout(()=>{delete b.dataset.y;b.textContent=t;b.classList.remove('bad')},3000);return false}
+
+/* 계산 기록 */
+const BK=['projects','calcs','memos','consts'];
+function savedPage(){const L=all('calcs').sort((a,b)=>b.ts-a.ts);main.innerHTML=`<div class="head"><div><h1>계산 기록</h1><p>도구에서 저장한 입력과 결과입니다. 열면 그때 입력으로 다시 계산합니다.${STATIC?' 기록은 이 기기에만 남으니 가끔 전체 백업을 받아 두고, 다른 기기로는 그 파일로 옮기세요.':''}</p></div><div class="btns">${state.login?'<a class="b p" href="/login">동기화 로그인</a>':''}<button class="b" data-bk="1">전체 백업</button><label class="b" for="bkf">백업 불러오기</label><input type="file" id="bkf" class="sr" accept=".json,application/json"></div></div><div class="list">${L.map(c=>`<div><div style="flex:1 1 340px"><h3>${esc(c.name)}</h3><p class="num">${esc(c.out)}</p><p class="mut" style="font-size:14px">${esc(c.at)}</p></div><label class="f" style="flex:0 1 240px"><span class="sr">메모</span><input class="t" id="cm-${c.id}" data-m="${c.id}" value="${esc(c.memo)}" placeholder="현장·계통 이름"></label><div class="btns"><button class="b" data-o="${c.id}">열기</button><button class="b x" data-d="${c.id}">삭제</button></div></div>`).join('')||'<p class="mut">아직 저장한 계산이 없습니다. 도구에서 기록 저장을 누르면 여기에 모입니다.</p>'}</div>`;
+ main.oninput=e=>{const m=e.target.dataset.m;if(m)put('calcs',m,{...get('calcs',m),memo:e.target.value})};
+ $('#bkf').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const j=JSON.parse(await f.text());if(j.app!=='hvnote')throw 0;let n=0;for(const c of BK)for(const[id,v]of Object.entries(j[c]||{}))if(/^[\w-]{1,64}$/.test(id)&&v&&typeof v==='object'&&!get(c,id)){put(c,id,v);n++}loadK();savedPage();toast(n?`${n}건을 불러왔습니다.`:'새로 불러올 기록이 없습니다.')}catch{toast('백업 파일을 읽지 못했습니다.')}};
+ main.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.bk){const o={app:'hvnote'};for(const c of BK)o[c]=Object.fromEntries(all(c).map(({id,...v})=>[id,v]));save(`설계검토노트_백업_${today()}.json`,new Blob([JSON.stringify(o)],{type:'application/json'}));return}if(b.dataset.o){const c=get('calcs',b.dataset.o);local.set('t.'+c.tool,c.s);location.hash='t-'+c.tool}if(b.dataset.d&&armed(b)){del('calcs',b.dataset.d);savedPage()}}}
+
+/* 라우터 */
+let lastH=null;
+function go(){const h=location.hash.slice(1)||'home';main.oninput=main.onclick=main.onchange=null;main.onpointerup=null;
+ if(h.startsWith('t-')){const t=TOOLS.find(t=>t.id===h.slice(2));t?toolPage(t):chartPage(main)}else if(h==='review')reviewList(main,K);else if(h.startsWith('review-'))reviewPage(main,K,h.slice(7));else if(h==='base')basePage();else if(h==='library')libPage();else if(h==='saved')savedPage();else chartPage(main);
+ nav($('#find').value);drawer(false);const tb=h.startsWith('review')?'review':h;$$('#tab>*').forEach(a=>{const on=a.id==='tabm'?h.startsWith('t-'):a.getAttribute('href')==='#'+tb;on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});if(lastH!==null&&lastH!==h&&!(lastH.startsWith('review-')&&h.startsWith('review-')&&lastH.split('-')[1]===h.split('-')[1])){scrollTo(0,0);main.tabIndex=-1;main.focus({preventScroll:true})}lastH=h}
+addEventListener('hashchange',go);
+onStore((c,remote)=>{if(c==='needlogin'){nav($('#find').value);if(location.hash==='#saved')savedPage();return}if(c==='login'){toast('로그인이 만료되었습니다. 메뉴에서 동기화 로그인을 누르세요.');nav($('#find').value);return}if(c==='status'){if(state.err)toast('저장소에 연결하지 못해 이 브라우저에 보관 중입니다.');return}if(c==='consts')loadK();const h=location.hash.slice(1)||'home',a=document.activeElement,typing=a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&main.contains(a);if(remote&&!typing&&((c==='projects'&&h.startsWith('review'))||(c==='calcs'&&h==='saved')||(/memos|files/.test(c)&&h==='library')||(c==='consts'&&!/^(home|library|saved)/.test(h))))go()});
+// 새 버전 게시 때 입력 유지: 모든 입력은 바뀌는 즉시 local 저장소에 적고, 스크롤만 넘긴다
+pwa();const hot=window.claude?.hot;hot?.snapshot?.(()=>({y:scrollY}));
+go();
+hot?.ready?.(d=>{if(d?.y)scrollTo(0,d.y)});
+const useA=a=>{assets=a;if(a&&location.hash==='#library'&&!main.contains(document.activeElement))libPage()};
+connect().then(()=>state.host&&useA(state.host.assets));window.claude?.use?.('assets').then(useA).catch(()=>{});

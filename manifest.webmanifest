@@ -1,0 +1,1 @@
+{"name":"HVAC Desk","short_name":"HVAC Desk","lang":"ko","id":"./","start_url":"./","display":"standalone","background_color":"#ffffff","theme_color":"#0b45bd","icons":[{"src":"icons/192.png","sizes":"192x192","type":"image/png","purpose":"any maskable"},{"src":"icons/512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}],"scope":"./"}
