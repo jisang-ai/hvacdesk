@@ -45,7 +45,7 @@ select,.t{width:100%;height:38px;border:1px solid var(--line);border-radius:4px;
 .scroll{overflow-x:auto;position:relative}
 table{border-collapse:collapse;width:100%;font-size:13px}th{font-weight:500;color:var(--mut);font-size:12.5px;text-align:right;white-space:nowrap}th,td{padding:5px 8px;border-bottom:1px solid var(--line)}td{text-align:right}th:first-child,td:first-child{text-align:left}
 tr.hit td{font-weight:600;color:var(--cold)}
-.bars{display:grid;gap:7px}.bars div{display:grid;grid-template-columns:72px 1fr 66px;gap:10px;align-items:center;font-size:13.5px}.bars u{display:block;height:12px;background:var(--cold);border-radius:1px}.bars b{text-align:right;font-weight:500}
+.bars{display:grid;gap:7px}.bars div{display:grid;grid-template-columns:72px 1fr 78px;gap:10px;align-items:center;font-size:13.5px}.bars u{display:block;height:12px;background:var(--cold);border-radius:1px}.bars b{text-align:right;white-space:nowrap;font-weight:500}
 /* 행 편집 */
 .rows td{padding:3px}.rows th{text-align:left;padding:4px 6px}.rows td input,.rows td select{width:100%;min-width:74px;height:36px;border:1px solid var(--line);border-radius:3px;background:var(--bg);padding:0 7px;font-size:14px}.rows td input.tx{min-width:128px}.rows td select{min-width:112px}.rows td.o{min-width:70px;padding:3px 8px;background:var(--soft);white-space:nowrap}.rows .del{min-width:44px;height:36px;border:0;background:none;color:var(--mut);cursor:pointer}.rows .del:hover{color:var(--hot)}
 /* 선도 */

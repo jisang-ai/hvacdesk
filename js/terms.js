@@ -16,6 +16,13 @@ const D=new Map(`
 스팀·응축수|Steam & Condensate
 보온·결로|Insulation & Condensation
 실압·클린룸|Room Pressure & Cleanroom
+드라이룸|Dry Room Lithium Battery
+드라이룸 종합 설계|Dry Room Design DHU Desiccant Dehumidifier
+드라이룸 수분부하|Dry Room Moisture Load
+드라이룸 허용 인원|Dry Room Occupancy
+제습로터·재생열량|Desiccant Rotor Regeneration DHU 제습기
+제습기 냉각코일|DHU Pre-cooling After-cooling Coil
+저노점 환산표|Low Dew Point DP ppm Table
 전기 (장비 전원)|Electrical (Power Supply)
 단위 환산|Unit Conversion
 기타|Others
@@ -1144,7 +1151,7 @@ L/s·인|L/s·person
 `.trim().split('\n').map(l=>{const i=l.lastIndexOf('|');return[l.slice(0,i),l.slice(i+1)]}));
 export const eng=s=>D.get(s)||'';
 // 약어를 붙일 말. 짧고 현장에서 그대로 부르는 것만 넣는다
-const AB={'상대습도':'RH','습구온도':'WB','이슬점':'DP','건구온도':'DB','불쾌지수':'DI','포화차 (VPD)':0,'외기 풍량':'OA','환기 풍량':'RA','급기 풍량':'SA','배기 풍량':'EA','배기량':'EA','외기량':'OA','환기횟수':'ACH','현열비':'SHF','현열':'SH','잠열':'LH','외기 건구':'DB','외기 습구':'WB','실내 온도':'DB','실내 습도':'RH','외기 습도':'RH','입구 건구':'DB','출구 건구':'DB','환기 건구':'DB','공기 건구':'DB','냉방 건구':'DB','냉방 습구':'WB','난방 건구':'DB','열관류율 U':0,'외피 평균 열관류율':'U','바이패스 팩터':'BF','송풍기 정압':'SP','축동력':'BHP','전양정':'TDH','농축배수':'COC','저위발열량':'LHV','상당방열면적':'EDR','냉각톤':'CRT','입구 수온':'EWT','출구 수온':'LWT','전열교환기':'ERV','포차·VPD':0,'차단기':'MCCB','역률':'PF','보호도체 (접지선) 최소, 가닥마다':0,'차압':'ΔP','목표 차압':'ΔP','형성 차압':'ΔP','실외기(EHP) 용량':0};
+const AB={'실내 노점':'DP','여름 외기 건구':'DB','여름 외기 습구':'WB','겨울 외기 건구':'DB','제습기 급기풍량':'SA','상대습도':'RH','습구온도':'WB','이슬점':'DP','건구온도':'DB','불쾌지수':'DI','포화차 (VPD)':0,'외기 풍량':'OA','환기 풍량':'RA','급기 풍량':'SA','배기 풍량':'EA','배기량':'EA','외기량':'OA','환기횟수':'ACH','현열비':'SHF','현열':'SH','잠열':'LH','외기 건구':'DB','외기 습구':'WB','실내 온도':'DB','실내 습도':'RH','외기 습도':'RH','입구 건구':'DB','출구 건구':'DB','환기 건구':'DB','공기 건구':'DB','냉방 건구':'DB','냉방 습구':'WB','난방 건구':'DB','열관류율 U':0,'외피 평균 열관류율':'U','바이패스 팩터':'BF','송풍기 정압':'SP','축동력':'BHP','전양정':'TDH','농축배수':'COC','저위발열량':'LHV','상당방열면적':'EDR','냉각톤':'CRT','입구 수온':'EWT','출구 수온':'LWT','전열교환기':'ERV','포차·VPD':0,'차단기':'MCCB','역률':'PF','보호도체 (접지선) 최소, 가닥마다':0,'차압':'ΔP','목표 차압':'ΔP','형성 차압':'ΔP','실외기(EHP) 용량':0};
 const MAP=new Map(Object.entries(AB).filter(x=>x[1]).map(([k,v])=>[k,`${k} (${v})`]));
 // 선도에 찍히는 점 이름. 영문만 적혀 있던 v2.1의 기본 이름도 되돌린다
 const PT={'외기':'외기(OA)','환기':'환기(RA)','혼합':'혼합(MA)','급기':'급기(SA)','배기':'배기(EA)','여름 외기':'여름 외기(OA)','겨울 외기':'겨울 외기(OA)',OA:'외기(OA)',Room:'실내',RA:'환기(RA)',MA:'혼합(MA)',SA:'급기(SA)',EA:'배기(EA)',Heated:'가열',Reheat:'재열','Coil Out':'코일 출구',Air:'공기',Entering:'입구',Leaving:'출구','Summer OA':'여름 외기(OA)','Winter OA':'겨울 외기(OA)',Target:'목표'};

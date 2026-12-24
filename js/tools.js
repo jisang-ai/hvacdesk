@@ -3,6 +3,7 @@ import * as E from './engine.js';
 import {PIPE,DUCTM,INSM,EMIT,WALLM,USE,ACT} from './data.js';
 import {SQ,LAY,kT,kG,iz,MCCB,QUICK,WIRE,TR,pe,vd,SRC} from './elec.js';
 import {en} from './terms.js';
+import {addDry} from './dry.js';
 import {BZ,LAW,cities,out,src,warn5} from './climate.js';
 export const n=(x,d=1)=>x==null||!isFinite(x)?'–':Number(x).toLocaleString('ko-KR',{minimumFractionDigits:d,maximumFractionDigits:d});
 const s3=x=>!isFinite(x)?'–':Math.abs(x)>=1000?n(x,0):Math.abs(x)>=100?n(x,1):Math.abs(x)>=1?n(x,2):n(x,4);
@@ -181,3 +182,6 @@ T('wire-color','elec','전선 색상 (이전·현행)','이전 기준과 한국�
 T('demand','elec','수전용량 개산','장비별 용량과 수용률로 최대수요전력과 변압기 용량을 어림합니다.',[['ld','부하 목록','',null,{rows:[['nm','장비','장비'],['kw','소비전력 kW',10],['no','대수',1],['df','수용률 %',80]],init:[['실외기',25,4,80],['공조기 팬',7.5,3,90],['펌프',5.5,2,90],['전기히터·가습기',20,1,60]]}],['pf','종합 역률','%',90],['dv','부등률','',1,{hint:'1.0이면 안전측'}],['mg','장래 여유','%',20]],i=>{const R=i.ld.map(x=>({...x,p:x.kw*x.no,d:x.kw*x.no*x.df/100})),p=R.reduce((a,x)=>a+x.p,0),d=R.reduce((a,x)=>a+x.d,0),k=d/i.dv/(i.pf/100),r=k*(1+i.mg/100),t=TR.find(x=>x>=r);
  return{x:{kw:E.R1(d/i.dv,1)},main:[['필요 용량',n(r,0),'kVA'],['변압기',t?n(t,0):'분할 검토',t?'kVA':'']],rows:[['설비용량 합계',n(p,1),'kW'],['최대수요전력',n(d/i.dv,1),'kW'],['종합 수용률',n(d/p*100,0),'%'],['3상 380 V 전류',n(k*1000/Math.sqrt(3)/380,0),'A'],...(t?[['변압기 부하율',n(k/t*100,0),'%']]:[])],tbl:{head:['장비','설비용량 kW','수요 kW'],rows:R.map(x=>[x.nm,n(x.p,1),n(x.d,1)])},steps:[`수요 = Σ(kW×대수×수용률)/부등률 = ${n(d,1)}/${i.dv} = ${n(d/i.dv,1)} kW`,`필요 용량 = ${n(d/i.dv,1)}/${n(i.pf/100,2)}×(1+${i.mg}%) = ${n(r,0)} kVA`],chk:[i.dv<1?['bad','부등률은 1.0 이상입니다.']:null,['warn','기계설비 부하만 넣은 값입니다. 조명, 콘센트, 생산설비, 승강기는 전기 담당 자료를 더하세요.'],['warn','수용률은 예시값입니다. 예비기는 대수에서 빼고, 계약전력과 변압기는 전기 담당이 정합니다.']]}},'변압기 표준용량은 흔히 쓰는 규격 목록에서 골랐습니다. 제조사와 발주처 기준에 따라 다를 수 있습니다.');
 T('energy','elec','소비전력량·전기요금','운전시간과 부하율로 월·연간 전력량과 요금을 어림합니다.',[['kw','소비전력','kW',15],['lf','평균 부하율','%',60],['h','하루 운전','h',10],['d','한 달 운전','일',22],['m','연간 운전','월',12],['w','평균 단가','원/kWh',180,{hint:'고지서 금액 ÷ 사용량'}],['k2','비교안 소비전력','kW',12]],i=>{const f=k=>k*i.lf/100*i.h*i.d,a=f(i.kw),b=f(i.k2);return{main:[['월 전력량',n(a,0),'kWh'],['월 요금',n(a*i.w/1e4,1),'만원'],['연 요금',n(a*i.w*i.m/1e4,0),'만원']],rows:[['연 전력량',n(a*i.m,0),'kWh'],['비교안 연 전력량',n(b*i.m,0),'kWh'],['비교안 연 절감액',n((a-b)*i.w*i.m/1e4,0),'만원'],['절감률',n((1-b/a)*100,1),'%']],steps:[`월 전력량 = ${i.kw}×${i.lf}%×${i.h}×${i.d} = ${n(a,0)} kWh`,`월 요금 = ${n(a,0)}×${i.w} = ${n(a*i.w,0)} 원`],chk:[i.h>24||i.d>31||i.m>12?['bad','운전시간, 일수, 개월 수를 확인하세요.']:null,['warn','단가 180원은 예시값입니다. 계약종별, 계절, 시간대마다 다르므로 최근 고지서의 평균 단가로 바꾸세요.'],['warn','기본요금은 최대수요전력으로 정해지므로 이 계산에 따로 들어 있지 않습니다.']]}});
+
+/* ───────── 드라이룸 (dry.js) ───────── */
+addDry({T,n,clim,basis,lowH});
