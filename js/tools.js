@@ -4,6 +4,7 @@ import {PIPE,DUCTM,INSM,EMIT,WALLM,USE,ACT} from './data.js';
 import {SQ,LAY,kT,kG,iz,MCCB,QUICK,WIRE,TR,pe,vd,SRC} from './elec.js';
 import {en} from './terms.js';
 import {addDry} from './dry.js';
+import {REFS} from './refs.js';
 import {BZ,LAW,cities,out,src,warn5} from './climate.js';
 export const n=(x,d=1)=>x==null||!isFinite(x)?'–':Number(x).toLocaleString('ko-KR',{minimumFractionDigits:d,maximumFractionDigits:d});
 // 열량은 kcal/h를 먼저 보이고 kW는 참고로 붙인다. 계산은 kW로 하고 화면에서만 바꾼다. 전동기·소비전력은 그대로 kW
@@ -60,6 +61,8 @@ T('vpd','air','포차·VPD','온실, 건조실, 저장고의 증산·건조 조�
  return{main:[['VPD',n(v,2),'kPa'],['포차',n(a.hd,2),'g/m³']],rows:[['포화수증기압',n(E.pws(a.t),3),'kPa'],['수증기 분압',n(a.pv,3),'kPa'],['이슬점',n(a.dp,1),'℃']],steps:[`VPD = Ps(표면) − Pv = ${n(E.pws(a.t+(i.lt||0)),3)} − ${n(a.pv,3)}`],chk:[[v<.4||v>1.6?'warn':'ok',v<.4?'습함: 결로와 곰팡이에 주의':v>1.6?'건조함: 가습 검토':'일반 재배 범위 (0.4~1.6 kPa)']]}});
 
 /* ───────── 부하·환기 ───────── */
+// 고른 용도와 맞는 원단위 참고값을 결과 옆에 붙인다
+const unitRef=(use,cold)=>{const f=id=>{const t=REFS.find(r=>r.id===id);return t.rows.find(r=>r[0]===t.use[use])},a=f('unit'),b=cold&&f('rule'),o=[];if(a&&a[cold?1:3]!=='–')o.push([`참고 원단위 (${a[0]}, 지역난방 기준)`,a[cold?1:3],'kcal/h·m²']);if(b)o.push([`참고 원단위 (${b[0]}, 경험치)`,b[1],'kcal/h·m²']);return o};
 T('load','load','냉난방 부하 (개산)','실 하나의 부하, 풍량, 외기량, 실외기 규모를 한 번에 잡습니다.',[
  ['mode','계산','','냉방',{opt:['냉방','난방'],seg:1}],['use','용도','','사무실',{opt:ks(USE),fill:(v,s)=>{const u=USE[v];s.den=u[0];s.lt=u[1];s.eq=u[2];s.rp=u[3];s.ra=u[4]}}],...clim((s,c)=>{s.ot=c.db;s.owb=c.wb;s.wt=c.h;s.wrh=c.rh}),
  ['A','바닥면적','m²',120],['H','천장고','m',2.7],['rt','실내 온도','℃',26,{when:i=>i.mode==='냉방'}],['rrh','실내 습도','%',50,{when:i=>i.mode==='냉방'}],['ht','실내 온도','℃',20,{when:i=>i.mode==='난방'}],['hrh','실내 습도','%',40,{when:i=>i.mode==='난방'}],
@@ -74,7 +77,7 @@ T('load','load','냉난방 부하 (개산)','실 하나의 부하, 풍량, 외�
  const hum=cold?0:Math.max(0,rho*(q+qi)*(r.w-o.w)*3600),hp=tot*E.KCAL/(cold?K.hp_c.lo:K.hp_h.lo),wm=(S+L)*E.KCAL/i.A,shf=S/(S+L);
  const G=rho*sa/3600,ts=cold?r.t-i.dt:r.t+i.dt,wsa=cold?Math.max(1e-4,r.w-L/(2501*G)):r.w,X={q:Math.round(sa),src:basis(i,cold?{db:i.ot,wb:i.owb}:{h:i.wt,rh:i.wrh}),pts:[['실내',r.t,r.w],['외기',o.t,o.w],['급기',ts,wsa]],pr:[[2,0,Math.round(sa)]],kw:tot};
  return{x:X,main:[[cold?'필요 냉방능력':'필요 난방능력',hk(tot),'kcal/h'],['실외기 개산',n(hp,1),'HP']],
- rows:[...(cold?[['실외기 (1HP 2,400 kcal/h)',n(tot*E.KCAL/2400,1),'HP']]:[]),['급기 풍량',n(sa,0),'CMH'],['환기횟수',n(sa/V,1),'회/h'],['외기량',n(q*3600,0),'CMH'],['재실인원',n(N,0),'인'],['실부하 현열 / 잠열',`${hk(S)} / ${hk(L)}`,'kcal/h'],['외기부하',hk(oa),'kcal/h'],['실부하 원단위',n(wm,0),'kcal/h·m²'],cold?['현열비 SHF',n(shf,2),'']:['가습량',n(hum,1),'kg/h']],
+ rows:[...(cold?[['실외기 (1HP 2,400 kcal/h)',n(tot*E.KCAL/2400,1),'HP']]:[]),['급기 풍량',n(sa,0),'CMH'],['환기횟수',n(sa/V,1),'회/h'],['외기량',n(q*3600,0),'CMH'],['재실인원',n(N,0),'인'],['실부하 현열 / 잠열',`${hk(S)} / ${hk(L)}`,'kcal/h'],['외기부하',hk(oa),'kcal/h'],['실부하 원단위',n(wm,0),'kcal/h·m²'],['전체 원단위 (외기·여유 포함)',n(tot*E.KCAL/i.A,0),'kcal/h·m²'],...unitRef(i.use,cold),cold?['현열비 SHF',n(shf,2),'']:['가습량',n(hum,1),'kg/h']],
  bars:(cold?[['인체',ps+pl],['조명',li],['기기',eq],['일사·기타',so],['외피',env],['침입외기',is+il],['도입외기',oa]]:[['외피',env],['침입외기',is],['도입외기',oa]]).map(([l,v])=>[l,v,hk(v)+' kcal/h']),
  steps:[`실 현열 qs = ${kc(S)}${cold?`, 실 잠열 qL = ${kc(L)}`:''}`,`외기량 = Rp·N + Ra·A = (${i.rp}×${n(N,1)} + ${i.ra}×${i.A})×3.6 = ${n(q*3600,0)} CMH`,cold?`외기부하 = ρQ(hₒ−hᵣ)/4.187 = ${n(rho,3)}×${n(q*3600,0)}×(${n(o.h,1)}−${n(r.h,1)})/4.187 = ${kc(oa)}`:`외기부하 = ${n(rho*cp*WK/3.6,3)}×Q×(tᵣ−tₒ) = ${n(rho*cp*WK/3.6,3)}×${n(q*3600,0)}×${n(d,1)} = ${kc(oa)}`,`급기 풍량 = qs/(${n(rho*cp*WK/3.6,3)}×ΔT) = ${hk(S)}/(${n(rho*cp*WK/3.6,3)}×${i.dt}) = ${n(sa,0)} CMH`,`필요 능력 = (실부하 + 외기부하)×(1+${i.mg}%) = ${kc(tot)}`,`실외기 = ${n(tot*E.KCAL,0)} ÷ ${n(cold?K.hp_c.lo:K.hp_h.lo,0)} = ${n(hp,1)} HP`],
  chk:[cold?ck(K,'q_m2',wm,0):null,cold?ck(K,'shf',shf):null,cold?ck(K,'dt_sa',i.dt,1):null,ck(K,'m_load',i.mg/100),sa/V<4&&cold?['warn','환기횟수가 4회/h 미만입니다. 기류 정체 여부를 확인하세요.']:null,warn5(i.bz),cold?lowH(i,o.h):null,['warn','축열과 시각별 일사를 뺀 개산입니다. 실시설계는 시각별 부하계산으로 확인하세요.']]}},'용도와 지역을 고르면 재실밀도, 조명, 기기, 외기조건이 일반값으로 채워집니다. 값은 모두 고칠 수 있습니다.');

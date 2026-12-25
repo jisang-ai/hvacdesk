@@ -10,6 +10,7 @@ import {en,eng} from './terms.js';
 import {esc,$,$$,W,today,toast,copy,save,csv,table,num} from './ui.js';
 import {chartPage,openChart} from './chart.js';
 import {toolBook,book,c,grid,autoW,isNum} from './xls.js';
+import {REFS,KIND,refsOf} from './refs.js';
 import {toKcal} from './modules.js';
 import {reviewList,reviewPage} from './review.js';
 
@@ -20,7 +21,7 @@ loadK();
 const main=$('#main');
 
 /* 메뉴 */
-const TOP=[['home','처음'],['chart','습공기선도'],['tools','전체 도구'],['review','설계검토'],['saved','기록·메모'],['base','기준값']];
+const TOP=[['home','처음'],['chart','습공기선도'],['tools','전체 도구'],['review','설계검토'],['saved','기록·메모'],['ref','개산 참고표'],['base','기준값']];
 function nav(q=''){const cur=location.hash.slice(1)||'home',on=h=>cur===h||(h==='review'&&cur.startsWith('review'))||(h==='tools'&&cur.startsWith('c-'))?' aria-current="page"':'';q=q.trim().toLowerCase();
  const hit=t=>!q||q.split(/\s+/).every(w=>(t.name+eng(t.name)+t.desc+CATS.find(c=>c[0]===t.cat).slice(1).map(x=>x+eng(x)).join(' ')).toLowerCase().includes(w));
  $('#links').innerHTML=(q?'':`<div class="top">${TOP.map(([h,l])=>`<a href="#${h}"${on(h)}>${en(l)}</a>`).join('')}${state.login?'<a href="/login">동기화 로그인</a>':''}</div>`)+(CATS.map(([id,l])=>{const T=TOOLS.filter(t=>t.cat===id&&hit(t));return T.length?`<details class="grp"${q||T.some(t=>cur==='t-'+t.id)||local.get('g.'+id,false)?' open':''} data-g="${id}"><summary>${en(l)}</summary>${T.map(t=>`<a href="#t-${t.id}"${on('t-'+t.id)} title="${esc(t.name)}">${esc(en(t.name))}</a>`).join('')}</details>`:''}).join('')||'<p style="padding:10px">맞는 도구가 없습니다.</p>')}
@@ -33,6 +34,9 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')drawer(false)});
 main.addEventListener('pointerdown',()=>drawer(false));
 
 /* 도구 화면 */
+// 개산 참고표. s가 있으면 고른 용도의 행을 강조하고, 누르면 입력칸에 들어가는 칸을 단추로 보인다
+const refTable=(r,t,s)=>{const set=t&&r.set?.[t.id],on=s&&r.use?.[s.use];return`<div class="scroll"><table><thead><tr>${r.head.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${r.rows.map((q,i)=>`<tr${on&&q[0]===on?' class="hit"':''}>${q.map((c,j)=>`<td>${set?.[j]&&isFinite(num(c))?`<button class="pick" data-ref="${r.id}" data-i="${i}" data-j="${j}" aria-label="${esc(q[0]+' '+r.head[j]+' '+c)} 입력칸에 넣기">${esc(c)}</button>`:esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`};
+const refBox=(r,open,t,s)=>`<details class="rf"${open?' open':''} data-rf="${r.id}"><summary><b>${esc(r.name)}</b><span class="kd k-${Object.keys(KIND).indexOf(r.kind)}">${KIND[r.kind]}</span></summary>${t&&r.set?.[t.id]?'<p class="mut">밑줄 친 값을 누르면 입력칸에 들어갑니다.</p>':''}${refTable(r,t,s)}<p>${esc(r.note)}</p>${r.src?`<p class="mut">출처: ${r.url?`<a href="${r.url}" target="_blank" rel="noopener">${esc(r.src)}</a>`:esc(r.src)}</p>`:'<p class="mut">실무에서 통용되는 값이며 특정 기준은 아닙니다.</p>'}</details>`;
 const defs=t=>{const i={};for(const[k,,,d,o]of t.in)i[k]=o?.rows?o.init.map(r=>Object.fromEntries(o.rows.map((c,j)=>[c[0],r[j]]))):d;i._u=1;if(t.id==='ehp')i.hk=K.hp_c.lo;return i};
 // _u가 없는 입력은 v2.4까지 kW로 저장한 것이라 kcal/h로 바꾼다. 링크에는 처음 값이 빠져 있어 예전 처음 값(was)을 채운다
 const up=(t,s,all)=>{if(s._u)return s;const o={...s,_u:1};for(const[k,,,,p]of t.in){if(all&&p?.was!=null&&!(k in o))o[k]=p.was;if(p?.h&&k in o)o[k]=toKcal(o[k],p.h)}
@@ -84,23 +88,27 @@ function take(t,q){const o={};if(!q||typeof q!=='object')return o;for(const[k,,,
 export const openTool=(id,q)=>{const t=tool(id);local.set('t.'+id,{...defs(t),...stored(t),...take(t,q)});location.hash='t-'+id};
 let cur=null;
 function toolPage(t,q){if(q){let v=null;try{v=JSON.parse(q)}catch{}if(v)local.set('t.'+t.id,{...defs(t),...up(t,{...take(t,v),...(v._u?{_u:1}:{})},true)});history.replaceState(null,'','#t-'+t.id)}
- const s=cur={t,s:{...defs(t),...stored(t)}}.s,nt=NOTES.filter(x=>x[3].includes(t.id)),cat=CATS.find(c=>c[0]===t.cat);
+ const s=cur={t,s:{...defs(t),...stored(t)}}.s,nt=NOTES.filter(x=>x[3].includes(t.id)),rs=refsOf(t.id),cat=CATS.find(c=>c[0]===t.cat);
  const vis=()=>{const i=parse(t,s);return t.in.filter(([,,,,o])=>!(o?.when&&!o.when(i)))};
  const flat=r=>[[t.name,today()],[],['입력'],...vis().flatMap(([k,l,u,,o])=>o?.rows?[[l],o.rows.map(c=>c[1]),...s[k].map(q=>o.rows.map(c=>q[c[0]]))]:[[l,s[k],u]]),[],['결과'],...refRows([...r.main,...(r.rows||[])]),[],['계산 과정'],...(r.steps||[]).map(x=>[x]),...(r.tbl?[[],r.tbl.head,...r.tbl.rows]:[])];
  const srcs=r=>r.src||r.x?.src||[];
  const xl=()=>{const r=runTool(t,s),V=vis();save(t.name.replace(/[^\w가-힣]+/g,'_').replace(/_$/,'')+'_계산서.xlsx',toolBook({title:t.name+' 계산서',desc:t.desc,date:today(),inputs:V.filter(x=>!x[4]?.rows).map(([k,l,u])=>[l,s[k],u]),result:fill(refRows([...r.main.map(m=>[...m,1]),...(r.rows||[])])),checks:(r.chk||[]).filter(Boolean),steps:r.steps||[],src:srcs(r),lists:V.filter(x=>x[4]?.rows).map(([k,l,,,o])=>({name:l,head:o.rows.map(c=>c[1]),rows:s[k].map(q=>o.rows.map(c=>q[c[0]]))})),tbl:r.tbl}))};
  // 이름이 빈 결과는 바로 위 항목의 단위만 다른 값이다
  const fill=a=>{let p='';return a.map(x=>{if(x[0])p=x[0];return[x[0]||p,...x.slice(1)]})};
- main.innerHTML=`<p class="crumb"><a href="#tools">${en('전체 도구')}</a><span><a href="#c-${cat[0]}">${esc(en(cat[1]))}</a></span></p><div class="head"><div><h1>${esc(en(t.name))}</h1><p>${esc(t.desc)}</p></div><div class="btns"><button class="b p" data-a="xlsx">Excel 저장</button><button class="b" data-a="save">기록 저장</button></div></div><div class="tool"><div><form class="form" id="form"></form><div class="btns sub"><button class="b" data-a="reset">처음 값으로</button><button class="b" data-a="link">링크 복사</button><button class="b" data-a="copy">표 복사</button></div>${t.tip?`<p class="sec mut">${esc(t.tip)}</p>`:''}</div><div class="res" id="res"></div></div>
+ main.innerHTML=`<p class="crumb"><a href="#tools">${en('전체 도구')}</a><span><a href="#c-${cat[0]}">${esc(en(cat[1]))}</a></span></p><div class="head"><div><h1>${esc(en(t.name))}</h1><p>${esc(t.desc)}</p></div><div class="btns"><button class="b p" data-a="xlsx">Excel 저장</button><button class="b" data-a="save">기록 저장</button></div></div><div class="tool"><div><form class="form" id="form"></form><div class="btns sub"><button class="b" data-a="reset">처음 값으로</button><button class="b" data-a="link">링크 복사</button><button class="b" data-a="copy">표 복사</button>${rs.length?'<button class="b" data-a="refs">개산 참고값</button>':''}</div>${t.tip?`<p class="sec mut">${esc(t.tip)}</p>`:''}</div><div class="res" id="res"></div></div>
+ ${rs.length?`<section class="sec" id="refs"><h2>개산 참고값</h2><div id="rfs"></div></section>`:''}
  ${nt.length?`<section class="sec more"><h2>${en('실무 확인사항')}</h2>${nt.map(x=>`<div><h3>${esc(x[1])}</h3><ul>${x[2].map(y=>`<li>${esc(y)}</li>`).join('')}</ul></div>`).join('')}</section>`:''}
  <section class="sec"><h2>${en('함께 쓰는 도구')}</h2><div class="cards">${(REL[t.id]||[]).map(tool).map(card).join('')}</div></section>`;
  const form=()=>{const i=parse(t,s);$('#form').innerHTML=grouped(t,t.in.filter(x=>!(x[4]?.when&&!x[4].when(i))),x=>field(x,s))},out=()=>{const r=runTool(t,s),g=(GO[t.id]||[]).filter(x=>r.x&&Object.values(x[2](r.x)).every(v=>v!=null&&v!=='')&&(!x[3]||x[3](s))),S=srcs(r),num1=x=>typeof x==='number'&&isFinite(x),ok=r.x?.pts?.length&&r.x.pts.every(p=>num1(p[1])&&num1(p[2]));$('#res').innerHTML=result(r).replace('<!--next-->',(ok||g.length)?`<div class="btns nx">${ok?`<button class="b" data-ch="1">→ ${en('습공기선도')}</button>`:''}${g.map((x,i)=>`<button class="b" data-go="${i}">→ ${en(tool(x[0]).name)}</button>`).join('')}</div>`:'')+(S.length?`<div class="sec src"><h2>${en('근거')}</h2>${S.map(x=>`<p>${esc(x)}</p>`).join('')}${/고시|TAC/.test(S[0])?`<p><a href="${LAW.url}" target="_blank" rel="noopener">고시 원문</a><a href="${PAPER.url}" target="_blank" rel="noopener">TAC 자료 원문</a></p>`:''}</div>`:'');local.set('t.'+t.id,s)};
- form();out();$('#form').onsubmit=e=>e.preventDefault();
- main.oninput=e=>{const d=e.target.dataset;if(d.r){s[d.r][d.i][d.c]=e.target.value;return out()}if(!d.k)return;const o=t.in.find(x=>x[0]===d.k)[4];s[d.k]=e.target.value;if(o?.opt){o.fill?.(e.target.value,s);const f=e.target.id;form();$('#'+f)?.focus()}const w=$('#i-'+d.k+'-r');if(w)w.textContent=refTx(num(s[d.k]),t.in.find(x=>x[0]===d.k)[2]);out()};
+ const refs=()=>{const b=$('#rfs');if(!b)return;const o=[...b.querySelectorAll('details')].map(d=>d.open);b.innerHTML=rs.map((r,i)=>refBox(r,o.length?o[i]:!i,t,s)).join('')};
+ form();out();refs();$('#form').onsubmit=e=>e.preventDefault();
+ main.oninput=e=>{const d=e.target.dataset;if(d.r){s[d.r][d.i][d.c]=e.target.value;return out()}if(!d.k)return;const o=t.in.find(x=>x[0]===d.k)[4];s[d.k]=e.target.value;if(o?.opt){o.fill?.(e.target.value,s);const f=e.target.id;form();refs();$('#'+f)?.focus()}const w=$('#i-'+d.k+'-r');if(w)w.textContent=refTx(num(s[d.k]),t.in.find(x=>x[0]===d.k)[2]);out()};
  main.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.add){const o=t.in.find(x=>x[0]===d.add)[4];s[d.add].push(s[d.add].length?{...s[d.add].at(-1)}:Object.fromEntries(o.rows.map((c,j)=>[c[0],o.init[0][j]])));form();out()}if(d.x){s[d.x].splice(+d.i,1);form();out()}
+  if(d.a==='refs')return $('#refs').scrollIntoView({behavior:'smooth'});
+  if(d.ref){const r=REFS.find(x=>x.id===d.ref),[k,also]=r.set[t.id][d.j],v=r.rows[d.i][d.j];Object.assign(s,also);s[k]=v;form();out();refs();toast(`${t.in.find(x=>x[0]===k)[1]} 칸에 ${v}을(를) 넣었습니다.`);return}
   if(d.ch){openChart(runTool(t,s).x);location.hash='chart';toast('선도에 표시했습니다. 실행 취소로 이전 선도로 돌아갑니다.')}
   if(d.go){const X=runTool(t,s).x,g=GO[t.id].filter(x=>Object.values(x[2](X)).every(v=>v!=null&&v!=='')&&(!x[3]||x[3](s)))[+d.go];openTool(g[0],g[2](X))}
-  if(d.a==='reset'){Object.keys(s).forEach(k=>delete s[k]);Object.assign(s,JSON.parse(JSON.stringify(defs(t))));form();out();toast('처음 값으로 되돌렸습니다.')}
+  if(d.a==='reset'){Object.keys(s).forEach(k=>delete s[k]);Object.assign(s,JSON.parse(JSON.stringify(defs(t))));form();out();refs();toast('처음 값으로 되돌렸습니다.')}
   if(d.a==='copy')copy(flat(runTool(t,s)).map(r=>r.join('\t')).join('\n'));if(d.a==='xlsx')xl();
   if(d.a==='link'){const f=defs(t),o=Object.fromEntries(Object.entries(s).filter(([k,v])=>k==='_u'||JSON.stringify(v)!==JSON.stringify(f[k])));copy((window.claude||location.protocol==='file:'?'https://jisang-ai.github.io/hvacdesk/':location.href.split('#')[0])+'#t-'+t.id+'?'+encodeURIComponent(JSON.stringify(o)),'입력값이 담긴 링크를 복사했습니다. 다른 기기에서 열면 같은 값이 나옵니다.')}
   if(d.a==='save'){const r=runTool(t,s);put('calcs',uid(),{tool:t.id,name:t.name,memo:'',at:today(),ts:Date.now(),s,out:r.main.map(m=>m.filter(x=>typeof x==='string'&&x).join(' ')).join(', ')});toast('기록에 저장했습니다.')}}}
@@ -109,13 +117,20 @@ function toolPage(t,q){if(q){let v=null;try{v=JSON.parse(q)}catch{}if(v)local.se
 const tile=(h,l,d)=>`<a class="card tile" href="#${h}"><b>${en(l)}</b><span>${d}</span></a>`;
 function homePage(){main.innerHTML=`<div class="head"><div><h1>설비 설계검토 노트</h1><p>필요한 메뉴를 골라 들어가세요.</p></div></div>
  <section><h2>계산 도구</h2><div class="cards">${tile('chart','습공기선도','공기 상태점과 공정을 선도에 그리기')}${CATS.map(([id,l,d])=>tile('c-'+id,l,d)).join('')}</div></section>
- <section class="sec"><h2>검토와 기록</h2><div class="cards">${tile('review','설계검토','프로젝트별 점검표와 검토의견서')}${tile('saved','기록·메모','저장한 계산, 현장 메모, 백업')}${tile('base','기준값','판정 기준과 상수 고치기')}${tile('tools','전체 도구','이름으로 찾기, 한눈에 보기')}</div></section>`}
+ <section class="sec"><h2>검토와 기록</h2><div class="cards">${tile('review','설계검토','프로젝트별 점검표와 검토의견서')}${tile('saved','기록·메모','저장한 계산, 현장 메모, 백업')}${tile('ref','개산 참고표','국토교통부, ASHRAE, 경험치 값 모아 보기')}${tile('base','기준값','판정 기준과 상수 고치기')}${tile('tools','전체 도구','이름으로 찾기, 한눈에 보기')}</div></section>`}
 function catPage([id,l,d]){main.innerHTML=`<p class="crumb"><a href="#home">처음</a></p><div class="head"><div><h1>${en(l)}</h1><p>${d}</p></div></div><div class="cards">${id==='air'?tile('chart','습공기선도','공기 상태점과 공정을 선도에 그리기'):''}${TOOLS.filter(t=>t.cat===id).map(card).join('')}</div>`}
 
 /* 전체 도구 */
 const card=t=>`<a class="card" href="#t-${t.id}"><b>${esc(en(t.name))}</b><span>${esc(t.desc)}</span></a>`;
 function toolsPage(){main.innerHTML=`<div class="head"><div><h1>${en('전체 도구')}</h1><p>설계 순서대로 묶었습니다. 결과는 다음 도구나 습공기선도로 바로 넘길 수 있습니다.</p></div></div><label class="f" style="max-width:420px"><span>도구 찾기</span><input class="t" type="search" id="tq" placeholder="예: 덕트, duct, NPSH, 양정" autocomplete="off"></label><div id="tl"></div>`;
  const L=q=>{const w=q.trim().toLowerCase().split(/\s+/),h=CATS.map(([id,l,d])=>{const T=TOOLS.filter(t=>t.cat===id&&w.every(x=>(t.name+eng(t.name)+t.desc+l+eng(l)).toLowerCase().includes(x)));return T.length?`<section class="sec"><h2>${en(l)}</h2><p class="mut" style="margin:-6px 0 12px">${d}</p><div class="cards">${T.map(card).join('')}</div></section>`:''}).join('');$('#tl').innerHTML=h||'<p class="sec">맞는 도구가 없습니다. 다른 낱말로 찾아보세요.</p>'};L('');main.oninput=e=>{if(e.target.id==='tq')L(e.target.value)}}
+
+/* 개산 참고표 모아 보기 */
+const RG=[['부하',['unit','rule','hp','airflow','emit']],['실내조건과 외피',['room','uval']],['환기와 외기',['vent-law','v621','ach']],['내부 발열',['lpd','eqd','man']],['덕트·배관·장비',['ductr','ductv','pipev','pipeq','coilv','tower','clean']]];
+function refPage(){let kd=local.get('rfk','');const L=()=>{$('#rl').innerHTML=RG.map(([g,a])=>{const R=a.map(id=>REFS.find(r=>r.id===id)).filter(r=>!kd||r.kind===kd);return R.length?`<section class="sec"><h2>${g}</h2>${R.map(r=>refBox(r,false)).join('')}</section>`:''}).join('')};
+ main.innerHTML=`<div class="head"><div><h1>개산 참고표</h1><p>개산할 때 견줘 볼 값입니다. 각 도구 아래에도 같은 표가 있고, 거기서는 눌러서 입력칸에 넣을 수 있습니다.</p></div><button class="b p" data-a="xlsx">Excel 저장</button></div><fieldset class="f"><legend>구분</legend><div class="seg">${[['','전체'],...Object.entries(KIND)].map(([k,l],i)=>`<label><input type="radio" name="rfk" id="rfk-${i}" value="${k}"${k===kd?' checked':''}><span>${l}</span></label>`).join('')}</div></fieldset><div id="rl"></div>`;L();
+ main.onchange=e=>{if(e.target.name==='rfk'){kd=e.target.value;local.set('rfk',kd);L()}};
+ main.onclick=e=>{if(e.target.closest('[data-a=xlsx]'))save('개산참고표.xlsx',book(RG.map(([g,a])=>{const T=a.map(id=>REFS.find(r=>r.id===id)),N=Math.max(...T.map(r=>r.head.length));return{name:g,land:true,cols:Array.from({length:N},(_,j)=>j?22:34),rows:[[c('개산 참고표: '+g,'title',N)],...T.flatMap(r=>[[],[c(`${r.name} [${KIND[r.kind]}]`,'sec',N)],...grid(r.head,r.rows),[c(r.note,'note',N)],...(r.src?[[c('출처: '+r.src,'note',N)]]:[])])]}})))}}
 
 /* 기준값 */
 function basePage(){const g=[...new Set(K0.map(k=>k[1]))],pc=k=>k.unit==='비율'?100:1,sh=(k,v)=>v==null?'':E.R1(v*pc(k),6);
@@ -139,7 +154,7 @@ function savedPage(){const L=all('calcs').sort((a,b)=>b.ts-a.ts),M=all('memos').
 /* 라우터 */
 let lastH=null;
 function go(){let[h,...qq]=location.hash.slice(1).split('?');h||='home';if(h==='library')h='saved';let q=qq.join('?');try{q=decodeURIComponent(q)}catch{q=''}main.oninput=main.onclick=main.onchange=null;main.onpointerup=null;
- if(h.startsWith('t-')){const t=TOOLS.find(t=>t.id===h.slice(2));t?toolPage(t,q):toolsPage()}else if(h.startsWith('c-')&&CATS.some(c=>c[0]===h.slice(2)))catPage(CATS.find(c=>c[0]===h.slice(2)));else if(h==='tools')toolsPage();else if(h==='review')reviewList(main,K);else if(h.startsWith('review-'))reviewPage(main,K,h.slice(7));else if(h==='base')basePage();else if(h==='saved')savedPage();else if(h==='chart')chartPage(main);else homePage();
+ if(h.startsWith('t-')){const t=TOOLS.find(t=>t.id===h.slice(2));t?toolPage(t,q):toolsPage()}else if(h.startsWith('c-')&&CATS.some(c=>c[0]===h.slice(2)))catPage(CATS.find(c=>c[0]===h.slice(2)));else if(h==='tools')toolsPage();else if(h==='review')reviewList(main,K);else if(h.startsWith('review-'))reviewPage(main,K,h.slice(7));else if(h==='ref')refPage();else if(h==='base')basePage();else if(h==='saved')savedPage();else if(h==='chart')chartPage(main);else homePage();
  nav($('#find').value);drawer(false);const tb=h.startsWith('review')?'review':/^[tc]-/.test(h)?'tools':h;$$('#tab>*').forEach(a=>{const on=a.getAttribute('href')==='#'+tb;on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});if(lastH!==null&&lastH!==h&&!(lastH.startsWith('review-')&&h.startsWith('review-')&&lastH.split('-')[1]===h.split('-')[1])){scrollTo(0,0);main.tabIndex=-1;main.focus({preventScroll:true})}lastH=h}
 addEventListener('hashchange',go);
 onStore((c,remote)=>{if(c==='needlogin'){nav($('#find').value);if(location.hash==='#saved')savedPage();return}if(c==='login'){toast('로그인이 만료되었습니다. 메뉴에서 동기화 로그인을 누르세요.');nav($('#find').value);return}if(c==='status'){if(state.err)toast('저장소에 연결하지 못해 이 브라우저에 보관 중입니다.');return}if(c==='consts')loadK();const h=location.hash.slice(1)||'home',a=document.activeElement,typing=a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&main.contains(a);if(remote&&!typing&&((c==='projects'&&h.startsWith('review'))||(/calcs|memos/.test(c)&&h==='saved')||(c==='consts'&&!/^(home|chart|tools|saved|c-)/.test(h))))go()});
