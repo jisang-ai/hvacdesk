@@ -83,3 +83,6 @@ tr.hit td{font-weight:600;color:var(--cold)}
 .field .sm{flex-basis:100%;margin:0;font-size:14px;font-weight:600}
 /* 휴대폰: 글자는 같은 크기로 두고, 누르는 칸만 조금 높게 한다. 입력값이 16px보다 작으면 아이폰이 누를 때 화면을 확대한다 */
 @media(max-width:900px){h1{font-size:21px}.b,.in,.pts button,.seg span,.tabs a,.rows td.o,details.sec>summary{min-height:42px}select,.t,.find input,.rows td input,.rows td select,.rows .del{height:42px}textarea.t{height:auto}.in input{height:40px}.in input,select,.t,.find input,.rows td input,.rows td select{font-size:16px}.src a{padding:10px 0}#top button{min-height:40px}#top a{font-size:15px}#nav{top:56px}.top a,.grp a,.grp summary{padding-block:9px}.ln label{min-height:40px}#tab>*{min-height:50px;font-size:13px}.field div:first-child strong{font-size:26px}}
+
+/* 참고 단위 (kW) */
+.ref{color:var(--mut);font-size:12px;font-weight:400;font-style:normal;font-variant-numeric:tabular-nums;white-space:nowrap}.ref:empty{display:none}.f>.ref{justify-self:end;margin-top:-1px}.field .ref{color:inherit;opacity:.82;font-size:12.5px}.kv .ref{margin-left:4px}.rows td .ref{display:block;text-align:right;padding:2px 4px 0}

@@ -59,7 +59,7 @@ NPSH·공동현상|NPSH & Cavitation
 열관류율·벽체 결로|U-value & Wall Condensation
 실압 차풍량·누기|Room Pressurization & Leakage
 클린룸 풍량·FFU|Cleanroom Airflow & FFU
-능력: RT·kW·kcal/h|Capacity: RT, kW, kcal/h
+능력: kcal/h·kW·RT|Capacity: kcal/h, kW, RT
 풍량·유량: CMH·CFM·LPM|Flow: CMH, CFM, LPM
 정압: mmAq·Pa|Static Pressure: mmAq, Pa
 압력: kgf/cm²·bar·MPa|Pressure: kgf/cm², bar, MPa

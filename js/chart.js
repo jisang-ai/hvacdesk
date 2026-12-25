@@ -11,7 +11,7 @@ const RNG={[AUTO]:null,'표준':[-15,45,28],'냉방':[5,40,24],'고온':[0,80,60
 let frz=null;
 // 자동 범위: 찍은 점이 화면에 꽉 차도록 5 ℃, 2 g/kg 단위로 잡는다. 점을 끄는 동안에는 고정한다
 function rng(){if(RNG[S.r])return RNG[S.r];if(frz)return frz;const t=S.pts.map(p=>p.t),w=S.pts.map(p=>p.w*1000);let a=Math.floor((Math.min(...t)-(num(S.shf)>0?9:4))/5)*5,b=Math.ceil((Math.max(...t)+4)/5)*5;while(b-a<25){b+=5;if(b-a<25)a-=5}return[Math.max(-40,a),Math.min(95,b),Math.max(6,Math.ceil(Math.max(...w)*1.2/2)*2)]}
-const PH1=['점','건구 ℃','상대습도 %','습구 ℃','이슬점 ℃','절대습도 g/kg','엔탈피 kJ/kg','비체적 m³/kg'],PH2=['공정','풍량 CMH','전열 kW','현열 kW','잠열 kW','수분 kg/h'],PH3=['공정','풍량 CMH','전열 kW','전열 kcal/h','현열 kW','잠열 kW','현열비','수분 kg/h'];
+const PH1=['점','건구 ℃','상대습도 %','습구 ℃','이슬점 ℃','절대습도 g/kg','엔탈피 kJ/kg','비체적 m³/kg'],PH2=['공정','풍량 CMH','전열 kcal/h','현열 kcal/h','잠열 kcal/h','전열 kW','수분 kg/h'],PH3=['공정','풍량 CMH','전열 kcal/h','현열 kcal/h','잠열 kcal/h','전열 kW','현열비','수분 kg/h'];
 const LN={rh:'상대습도',h:'엔탈피',wb:'습구온도',v:'비체적'};
 const lines=small=>({rh:true,h:true,wb:!small,v:false,...S.ln});
 const pw=(t,rh)=>E.airRH(t,rh).w;
@@ -68,9 +68,9 @@ function live(rows){const p=S.pts.find(q=>q.id===S.sel);if(p){const a=st(p);$('#
   $('#c-st').innerHTML=steps(p).map(x=>`<li>${esc(x)}</li>`).join('');
   const sh=num(S.shf),el=$('#c-adp');if(sh>0&&sh<=1){let t=a.t;const f=t=>a.w-(a.t-t)*1.006*(1-sh)/sh/(2501+1.86*a.t);while(t>-20&&f(t)<E.wFromPv(E.pws(t),a.P))t-=.05;el.textContent=t>-19.9&&f(t)>0?`장치노점(ADP) 약 ${n(t,1)} ℃`:'포화선과 만나지 않습니다.'}else el.textContent='0.6~1.0 값을 넣으면 선도에 표시됩니다.'}
  const O=v=>so(S.pts.map(q=>[q.id,q.nm.replace(/([가-힣])\((OA|RA|MA|SA|EA)\)$/,'$1')]),v),box=$('#c-pr');if(rows)box.innerHTML=S.pr.length?S.pr.map((q,i)=>`<div style="border-bottom:1px solid var(--line);padding:10px 0"><div class="form" style="grid-template-columns:1fr 1fr 1.5fr 40px;gap:8px"><select data-pr="${i}" data-k="a" id="pa${i}" aria-label="시작점">${O(q.a)}</select><select data-pr="${i}" data-k="b" id="pb${i}" aria-label="끝점">${O(q.b)}</select><span class="in"><input data-pr="${i}" data-k="q" id="pq${i}" value="${esc(q.q)}" inputmode="decimal" aria-label="풍량 CMH"><b>CMH</b></span><button class="b x" data-act="prx" data-i="${i}" aria-label="공정 삭제">✕</button></div><div class="kv" id="po${i}" style="margin-top:6px"></div></div>`).join(''):'<p class="mut">두 점을 이으면 가열·냉각·가습 열량이 계산됩니다.</p>';
- S.pr.forEach((q,i)=>{const r=proc(q),el=$('#po'+i);if(el)el.innerHTML=r&&isFinite(r.q)?[[r.q<0?'냉각':'가열',n(Math.abs(r.q),1),'kW'],['',n(Math.abs(r.q)*E.KCAL,0),'kcal/h'],['현열 / 잠열',`${n(Math.abs(r.s),1)} / ${n(Math.abs(r.l),1)}`,'kW'],[r.w<0?'제습량':'가습량',n(Math.abs(r.w),1),'kg/h']].map(([l,v,u])=>`<div><span>${en(l)}</span><b>${v} <i>${u}</i></b></div>`).join(''):''})}
+ S.pr.forEach((q,i)=>{const r=proc(q),el=$('#po'+i);if(el)el.innerHTML=r&&isFinite(r.q)?[[r.q<0?'냉각':'가열',n(Math.abs(r.q)*E.KCAL,0),'kcal/h'],['현열 / 잠열',`${n(Math.abs(r.s)*E.KCAL,0)} / ${n(Math.abs(r.l)*E.KCAL,0)}`,'kcal/h'],[r.w<0?'제습량':'가습량',n(Math.abs(r.w),1),'kg/h']].map(([l,v,u])=>`<div><span>${en(l)}</span><b>${v} <i>${u}</i></b></div>`).join(''):''})}
 // 선택한 점과 공정의 계산식
-const steps=p=>{const a=st(p),ps=E.pws(a.t);return[`포화수증기압 Ps(${n(a.t,1)} ℃) = ${n(ps,3)} kPa, 대기압 P = ${n(a.P,2)} kPa`,`수증기 분압 Pv = φ·Ps = ${n(a.rh/100,3)}×${n(ps,3)} = ${n(a.pv,3)} kPa`,`절대습도 x = 0.622·Pv/(P−Pv) = ${n(a.w*1000,2)} g/kg`,`엔탈피 h = 1.006t + x(2501+1.86t) = ${n(a.h,2)} kJ/kg`,`비체적 v = 0.287(t+273.15)(1+1.608x)/P = ${n(a.v,3)} m³/kg`,...S.pr.map(proc).filter(r=>r&&isFinite(r.q)).map(r=>`${r.a.nm} → ${r.b.nm}: G = Q/v = ${n(r.m,3)} kg/s, q = G(h₂−h₁) = ${n(r.m,3)}×(${n(st(r.b).h,2)}−${n(st(r.a).h,2)}) = ${n(r.q,1)} kW`)]};
+const steps=p=>{const a=st(p),ps=E.pws(a.t);return[`포화수증기압 Ps(${n(a.t,1)} ℃) = ${n(ps,3)} kPa, 대기압 P = ${n(a.P,2)} kPa`,`수증기 분압 Pv = φ·Ps = ${n(a.rh/100,3)}×${n(ps,3)} = ${n(a.pv,3)} kPa`,`절대습도 x = 0.622·Pv/(P−Pv) = ${n(a.w*1000,2)} g/kg`,`엔탈피 h = 1.006t + x(2501+1.86t) = ${n(a.h,2)} kJ/kg`,`비체적 v = 0.287(t+273.15)(1+1.608x)/P = ${n(a.v,3)} m³/kg`,...S.pr.map(proc).filter(r=>r&&isFinite(r.q)).map(r=>`${r.a.nm} → ${r.b.nm}: G = Q/v = ${n(r.m,3)} kg/s, q = G(h₂−h₁)/4.187 = ${n(r.m*3600,0)}×(${n(st(r.b).h,2)}−${n(st(r.a).h,2)})/4.187 = ${n(r.q*E.KCAL,0)} kcal/h (${n(r.q,1)} kW)`)]};
 const redraw=(full)=>{draw();full?panel():live();keep();const u=$('[data-act=undo]');if(u){u.disabled=!undo.length;$('[data-act=redo]').disabled=!redo.length}};
 const sat=q=>{const m=E.wFromPv(E.pws(q.t),P());q.w=Math.max(1e-5,Math.min(m,q.w))};
 // 화면의 선도를 그림으로 바꾼다
@@ -79,7 +79,7 @@ const png=cb=>{const g=$('#chart'),c=g.cloneNode(true);c.setAttribute('width',g.
 function xls(png,w,h){const N=8,k=Math.min(1,640/w,460/h),iw=w*k,ih=h*k,sp=Math.ceil(ih/26)+1,rows=[[cl('습공기선도 계산서','title',N)],[],[cl('프로젝트','lb'),cl('','tx',3),cl('작성일','lb'),cl(today(),'c',3,{t:1})],[cl('실·계통','lb'),cl('','tx',3),cl('작성 / 검토','lb'),cl('','tx',3)],[],[cl('습공기선도','sec',N)]];const at=rows.length;for(let i=0;i<sp;i++)rows.push([]);
  const f=(v,d)=>isFinite(v)?n(v,d):'',P2=S.pr.map(proc).filter(Boolean);
  rows.push([cl(`상태점 (고도 ${n(S.alt||0,0)} m)`,'sec',N)],...grid(PH1,S.pts.map(q=>{const a=st(q);return[q.nm,f(a.t,1),f(a.rh,1),f(a.wb,1),f(a.dp,1),f(a.w*1000,2),f(a.h,1),f(a.v,3)]})));
- if(P2.length)rows.push([],[cl('공정별 열량 (+ 가열·가습, − 냉각·제습)','sec',N)],...grid(PH3,P2.map(r=>[r.a.nm+' → '+r.b.nm,f(r.m*3600*st(r.a).v,0),f(r.q,1),f(r.q*E.KCAL,0),f(r.s,1),f(r.l,1),f(r.shf,2),f(r.w,1)])));
+ if(P2.length)rows.push([],[cl('공정별 열량 (+ 가열·가습, − 냉각·제습)','sec',N)],...grid(PH3,P2.map(r=>[r.a.nm+' → '+r.b.nm,f(r.m*3600*st(r.a).v,0),f(r.q*E.KCAL,0),f(r.s*E.KCAL,0),f(r.l*E.KCAL,0),f(r.q,1),f(r.shf,2),f(r.w,1)])));
  const p=S.pts.find(q=>q.id===S.sel);if(p)rows.push([],[cl(`계산 과정 (${p.nm})`,'sec',N)],...steps(p).map((x,i)=>[cl(i+1,'c'),cl(x,'tx',N-1)]));
  return book([{name:en('습공기선도'),cols:[19,11,12,13,12,14,14,14],rh:20,rows,img:{png,w:iw,h:ih,row:at}}])}
 // 도구 결과를 선도로 옮긴다
@@ -94,7 +94,7 @@ export function chartPage(el){document.body.style.overflow='';
  g.onpointermove=e=>{if(!drag)return;const[X,Y]=at(e),[a,b,m]=rng();drag.t=E.R1(Math.max(a,Math.min(b,geo.t(X))),1);drag.w=Math.min(m/1000,geo.w(Y));sat(drag);draw();live();const f=$('#c-t');if(f){f.value=R(drag.t,2);$('#c-v').value=R(kv(st(drag),S.k2),2)}};
  g.onpointerup=e=>{if(drag){drag=null;frz=null;redraw(true);return}if(!down)return;const[X,Y]=at(e);if(Math.hypot(X-down[0],Y-down[1])>6)return;const t=E.R1(geo.t(X),1),w=geo.w(Y);if(w>0&&w<=E.wFromPv(E.pws(t),P())&&t<=rng()[1]&&t>=rng()[0]){snap();const id=uid();S.pts.push({id,nm:'점 '+(S.pts.length+1),t,w});S.sel=id;redraw(true)}down=null};
  g.onpointercancel=()=>{drag=null;down=null;frz=null;redraw(true)};
- const list=()=>{const h=PH1;return[h,...S.pts.map(q=>{const a=st(q);return[q.nm,...[a.t,a.rh,a.wb,a.dp,a.w*1000,a.h].map(v=>R(v,2)),R(a.v,3)]}),[],PH2,...S.pr.map(q=>{const r=proc(q);return r?[r.a.nm+' → '+r.b.nm,q.q,...[r.q,r.s,r.l,r.w].map(v=>R(v,2))]:[]})]};
+ const list=()=>{const h=PH1;return[h,...S.pts.map(q=>{const a=st(q);return[q.nm,...[a.t,a.rh,a.wb,a.dp,a.w*1000,a.h].map(v=>R(v,2)),R(a.v,3)]}),[],PH2,...S.pr.map(q=>{const r=proc(q);return r?[r.a.nm+' → '+r.b.nm,q.q,...[r.q*E.KCAL,r.s*E.KCAL,r.l*E.KCAL].map(v=>R(v,0)),R(r.q,2),R(r.w,2)]:[]})]};
  el.onclick=e=>{const b=e.target.closest('[data-p],[data-act]');if(!b)return;if(b.dataset.p){S.sel=b.dataset.p;return redraw(true)}const a=b.dataset.act,p=S.pts.find(q=>q.id===S.sel);
   if(a==='add'||a==='dup'){snap();const id=uid();S.pts.push({id,nm:a==='dup'?p.nm+' 2':'점 '+(S.pts.length+1),t:a==='dup'?p.t:24,w:a==='dup'?p.w:pw(24,50)});S.sel=id;redraw(true)}
   if(a==='del'){snap();S.pts=S.pts.filter(q=>q.id!==S.sel);S.pr=S.pr.filter(q=>q.a!==S.sel&&q.b!==S.sel);S.sel=S.pts[0].id;redraw(true)}
