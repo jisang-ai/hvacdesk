@@ -87,9 +87,11 @@ function room(r,D,S,wl,K){const b=D.b,V=r.A*r.H,rho=K.rho_a.lo,cp=K.cp_a.lo,cold
  // 난방은 내부발열을 빼지 않는다
  const htr=W.length?sum(W,w=>w.U*w.A*(r.tw-b.wt)*(w.part==='비공조 인접'?.5:w.part==='지붕'?1.2:DF[w.dir]||1)/1000):byW?0:r.uh*r.A/E.KCAL,hin=rho*cp*qi*(r.tw-b.wt),Qh=cold?0:Math.max(0,htr+hin);
  return{r,byW,wallQ:W.map(w=>({w,q:wall(w,pk.h)})),V,st,wi,o,ow,hr,pk,L,parts:{외피:pk.env,일사:pk.sun,조명:lt,기기:ev,인체현열:ppl,침입현열:pk.inf,인체잠열:pl,침입잠열:il,기타잠열:ot},S:pk.S,Qh,htr,hin,W:L*3600/2501}}
-/* 풍량 선정 기준과 실내온도 허용편차별 [최소 환기횟수 회/h, 취출온도차 상한 K]. 항온항습 설계에서 쓰는 개략값이라 화면에서 고칠 수 있다 */
+/* 풍량 선정 기준과 실내온도 허용편차별 [환기횟수 회/h, 취출온도차 상한 K]. 환기횟수 = 30 ÷ 편차 (실무 식), 취출온도차는 개략값. 화면에서 고칠 수 있다 */
 export const FB=['가장 큰 값 (자동)','현열 제거','환기횟수','온도편차','직접 지정'];
-export const TOL={'관리 안 함':[0,0],'±2 ℃ (일반 냉방)':[5,10],'±1 ℃':[5,9],'±0.5 ℃':[8,6],'±0.1~0.2 ℃':[12,3]};
+export const TOL={'관리 안 함':[0,0],'±3 ℃':[10,10],'±2 ℃':[15,10],'±1 ℃':[30,9],'±0.5 ℃':[60,6],'±0.2 ℃':[150,3]};
+// v3.4에서 저장한 편차 이름과 처음 값을 새 식으로 바꾼다
+export const tolFix=r=>{const o={'±2 ℃ (일반 냉방)':['±2 ℃',5],'±1 ℃':['±1 ℃',5],'±0.5 ℃':['±0.5 ℃',8],'±0.1~0.2 ℃':['±0.2 ℃',12]}[r.tol];if(!o||r.tv===2)return;r.tol=o[0];if(Number(r.tach)===o[1])r.tach=TOL[o[0]][0]};
 export const FZ={tol:'관리 안 함',tach:0,tdt:0};
 export const fbOf=r=>r.fb??(Number(String(r.man??'').replace(/,/g,''))>0?FB[4]:FB[0]);
 /* 풍량과 외기량. 기준을 고르면 그 풍량을, 고르지 않으면 가장 큰 풍량을 쓴다. 외기량은 항상 넘긴다 */
