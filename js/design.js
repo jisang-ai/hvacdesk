@@ -57,7 +57,7 @@ export const enDef=ty=>({...Object.fromEntries(EN.map(x=>[x[0],x[3]])),...EV[ty]
 export const PICK=[['xc','선정 냉방능력','kcal/h',''],['xh','선정 난방능력','kcal/h',''],['xq','선정 팬 풍량','CMH',''],['xp','선정 팬 정압','mmAq',''],['xm','선정 전동기','kW','']];
 export const eqDef=ty=>({xc:'',xh:'',xq:'',xp:'',xm:'',...Object.fromEntries(EQ[ty].map(x=>[x[0],x[3]])),fan:(FAN[ty]||[]).map(([nm,q])=>lossRow(nm,q))});
 export const sysDef=(nm,type=AH)=>({nm,type,ts:15,h0:type==='공조기 (AHU)'||type==='에어컨 (EHP)'?8:0,h1:type==='공조기 (AHU)'||type==='에어컨 (EHP)'?19:24,mg:10,eq:{[type]:eqDef(type)},en:{[type]:enDef(type)}});
-export const roomDef=(nm,sys,use='사무실')=>{const u=USE[use];return{id:Math.random().toString(36).slice(2,8),nm,sys,use,A:100,H:2.7,ti:26,rh:50,tw:22,rw:40,P:Math.round(u[0]*100)||0,act:'보통 사무',lt:u[1],eq:Math.round(u[2]*100*.859845/100)*100,uc:80,uh:40,inf:.3,wx:0,ach:6,oap:29,ex:0,pr:0,man:'',fb:FB[0],...FZ,...EZ}};
+export const roomDef=(nm,sys,use='사무실')=>{const u=USE[use];return{id:Math.random().toString(36).slice(2,8),nm,sys,use,A:100,H:2.7,ti:26,rh:50,tw:22,rw:40,P:Math.round(u[0]*100)||0,act:'보통 사무',lt:u[1],eq:Math.round(u[2]*100*.859845/100)*100,uc:80,uh:40,inf:.3,wx:0,ach:6,oap:29,ex:0,pr:0,man:'',fb:FB[0],tv:2,...FZ,...EZ}};
 export const wallDef=rid=>({rid,part:'외벽',dir:'남',A:20,U:.24,sc:.4,ms:'중량 (콘크리트)'});
 
 /* 외피 간편 선택: 고른 조건으로 벽·유리·지붕을 만들어 벽체별 계산에 넘긴다 */
