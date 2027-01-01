@@ -16,15 +16,13 @@ const D=new Map(`
 스팀·응축수|Steam & Condensate
 보온·결로|Insulation & Condensation
 실압·클린룸|Room Pressure & Cleanroom
-드라이룸|Dry Room Lithium Battery
-드라이룸 종합 설계|Dry Room Design DHU Desiccant Dehumidifier
-드라이룸 수분부하|Dry Room Moisture Load
-드라이룸 허용 인원|Dry Room Occupancy
-제습로터·재생열량|Desiccant Rotor Regeneration DHU 제습기
-제습기 냉각코일|DHU Pre-cooling After-cooling Coil
-저노점 환산표|Low Dew Point DP ppm Table
 전기 (장비 전원)|Electrical (Power Supply)
-단위 환산|Unit Conversion
+위생 (급수·급탕)|Plumbing Sanitary
+급수량·저수조·양수펌프|Water Supply Tank Booster Pump 물탱크
+위생기구 동시유량·급수관경|Fixture Unit FU Hunter Curve
+급탕량·저탕조·가열능력|Hot Water Heater Storage Tank 온수
+공기 상태|Enthalpy Humidity Wet Bulb VPD Discomfort 엔탈피 습도 습구 불쾌지수 포차 이슬점
+단위 환산|Unit Conversion kcal kW RT CMH CFM mmAq Pa kgf bar 온도 압력
 기타|Others
 엔탈피·절대습도|Enthalpy & Humidity Ratio
 습도·습구·불쾌지수|RH, Wet Bulb & Discomfort Index
@@ -1115,7 +1113,7 @@ EA·OA 최대 단위마찰|Max. EA / OA Friction Rate
 수분|Moisture
 표준|Standard
 고온|High Temp.
-저습 (드라이룸)|Low Humidity (Dry Room)
+저습|Low Humidity
 점에 맞춤|Auto Fit
 여름 냉방|Summer Cooling
 겨울 난방·가습|Winter Heating & Humidification

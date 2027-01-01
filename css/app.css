@@ -52,9 +52,9 @@ tr.hit td{font-weight:600;color:var(--cold)}
 .psy{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(300px,1fr);gap:28px;align-items:start}
 @media(min-width:1181px){.psy>div:first-child{position:sticky;top:20px}}
 #chart{display:block;width:100%;height:clamp(380px,66vh,720px);touch-action:pan-y pinch-zoom;user-select:none;cursor:crosshair}
-#chart text{font-size:12px;font-weight:500;fill:var(--mut)}#chart .pt{cursor:grab;touch-action:none}#chart .pt text{font-size:13.5px;font-weight:600;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+#chart text,.psv text{font-size:12px;font-weight:500;fill:var(--mut)}#chart .pt{cursor:grab;touch-action:none}#chart .pt text,.psv .pt text{font-size:13.5px;font-weight:600;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
 .now{display:flex;flex-wrap:wrap;gap:2px 11px;align-items:baseline;margin-top:8px;font-size:13.5px;font-variant-numeric:tabular-nums}.now b{color:var(--hot);font-size:14.5px}
-#chart .ax{font-size:12px;fill:var(--ink)}#chart .hl{paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round;font-weight:600}
+#chart .ax,.psv .ax{font-size:12px;fill:var(--ink)}#chart .hl,.psv .hl{paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round;font-weight:600}
 .big{position:fixed;inset:0;z-index:40;background:var(--bg);padding:8px;display:flex;flex-direction:column}.big #chart{flex:1;height:auto!important;min-height:0;margin:0!important;width:100%!important}.big .hint{display:none}.big .now{order:2}
 .pts{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}.pts button{min-height:38px;border:1px solid var(--line);background:var(--bg);border-radius:4px;padding:0 12px;cursor:pointer}.pts button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 /* 검토 */
@@ -98,3 +98,12 @@ tr.hit td{font-weight:600;color:var(--cold)}
 .rm>summary{list-style:none}.rm>summary::-webkit-details-marker{display:none}.rm>summary::after{content:'+';margin-left:auto;font-size:18px;color:var(--mut)}.rm[open]>summary::after{content:'−'}.rm .rows td{text-align:center}
 @media(max-width:1180px){.eqo{margin-top:22px}}
 @media(max-width:600px){.rm .rows td{text-align:left}}
+
+/* 접어 두는 상세 조건, 간이 정압표, 계산서 안 선도 */
+.adv{grid-column:1/-1;border-top:1px solid var(--line);padding-top:4px}.adv>summary{cursor:pointer;min-height:36px;display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;list-style:none;color:var(--cold)}.adv>summary::-webkit-details-marker{display:none}.adv>summary::before{content:'+';width:14px;text-align:center;font-size:17px}.adv[open]>summary::before{content:'−'}.adv>.form{margin:6px 0 10px}
+.psv{display:block;width:100%;max-width:680px}.lt{margin:8px 0 14px;font-size:14px;text-align:right}.lt b{font-size:17px}.sp .in{min-width:86px}.sp td.o{text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:900px){.adv>summary{min-height:42px}}
+.sp .in input{border:0;min-width:0;height:34px;padding:0 4px 0 7px}.sp td:first-child{width:42%}.sp td input{min-width:52px}.sp td.o{min-width:52px}
+/* 정압표는 휴대폰에서도 한 줄에 한 항목씩 보인다 */
+@media(max-width:600px){.sp thead{display:table-header-group!important}.sp table{display:table!important;width:100%;table-layout:fixed}.sp tbody{display:table-row-group!important}.sp tr{display:table-row!important}.sp td{display:table-cell!important;padding:4px 2px!important;vertical-align:middle}.sp td::before{display:none!important}.sp th{padding:4px 2px!important;font-size:12.5px}.sp th:nth-child(1){width:36%}.sp th:nth-child(2){width:17%}.sp th:nth-child(3){width:23%}.sp th:nth-child(4){width:13%}.sp td:first-child{width:auto}.sp td input{min-width:0;padding:0 5px}.sp td select{padding:0 2px;font-size:14px!important}.sp .in{min-width:0}.sp .in b{padding-right:4px}.sp td.o{background:none}.sp .del{min-width:100%}}
+@media(max-width:600px){.sp td.o{line-height:42px;min-height:0;padding:0 4px 0 0!important;text-align:right}}
