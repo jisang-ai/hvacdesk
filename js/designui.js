@@ -124,7 +124,7 @@ function eqOut(o){const X=o.X,S=o.S,u=X.util,rows=[['설계 최대부하 시각'
  ${X.coil.some(q=>q.by)?`<details class="sec"><summary>계산식</summary>${steps(X.coil.filter(q=>q.by&&q.kw>0).map(q=>`${coilTx(q)} ×${n(X.f,2)} = ${n(kc(q.kw))} kcal/h`))}</details>`:''}`}
 const chartX=o=>({pts:o.X.pts.map(([nm,a])=>[nm,a.t,a.w]),pr:o.X.prs,mx:o.X.mxs});
 // 코일별 능력과, 열원을 무엇으로 하느냐에 따라 필요한 양
-const COIL=S=>{const q=S.eq[S.type];return[['냉각',['직팽 HP',`냉수 LPM (Δt ${q.dw})`],x=>[n(x.hp,1),n(x.cw)]],['가열',[`온수 LPM (Δt ${q.dh})`,'전기히터 kW','증기 kg/h'],x=>[n(x.hw),n(x.eh,1),n(x.st)]]]};
+const COIL=S=>{const q=S.eq[S.type];return[['냉각',['직팽 HP',`냉수 LPM (Δt ${q.dw})`],x=>[`${n(x.hp,1)}<small class="ref">${n(kc(x.kw)/2400,1)} (2,400 기준)</small>`,n(x.cw)]],['가열',[`온수 LPM (Δt ${q.dh})`,'전기히터 kW','증기 kg/h'],x=>[n(x.hw),n(x.eh,1),n(x.st)]]]};
 const coilOut=(X,S)=>COIL(S).map(([k,h,f])=>{const L=X.coil.filter(x=>x.k===k&&x.q>0);return L.length?`<div class="sec"><h3>${k}코일</h3>${tbl(['코일','풍량 CMH','능력 kcal/h',...h],L.map(x=>[esc(x.nm),n(x.q),hk(x.kw),...f(x)]))}</div>`:''}).join('')+(X.coil.some(x=>x.hp)?'<p class="mut" style="margin-top:6px">코일마다 직팽, 냉수처럼 열원을 바꿨을 때 필요한 양을 나란히 보인 것이며, 더하지 않고 하나를 고릅니다. 직팽 HP는 1HP당 2,700 kcal/h 개산, 증기는 0.2 MPa(게이지) 기준입니다.</p>':'');
 const utilRows=(u,S)=>[['장비 전력 (전동기 기준)',n(u.kw,1)+' kW'],...(u.cw?[[`냉수 (온도차 ${S.eq[S.type].dw} ℃)`,n(u.cw)+' LPM']]:[]),...(u.hw?[[`온수 (온도차 ${S.eq[S.type].dh} ℃)`,n(u.hw)+' LPM']]:[]),...(u.st?[['증기',n(u.st)+' kg/h']]:[])];
 const schedule=R=>R.sys.flatMap(o=>o.X.eqp.map(e=>[esc(o.S.nm),...e.map(esc)]));
