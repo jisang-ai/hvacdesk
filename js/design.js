@@ -57,13 +57,26 @@ export const enDef=ty=>({...Object.fromEntries(EN.map(x=>[x[0],x[3]])),...EV[ty]
 export const PICK=[['xc','선정 냉방능력','kcal/h',''],['xh','선정 난방능력','kcal/h',''],['xq','선정 팬 풍량','CMH',''],['xp','선정 팬 정압','mmAq',''],['xm','선정 전동기','kW','']];
 export const eqDef=ty=>({xc:'',xh:'',xq:'',xp:'',xm:'',...Object.fromEntries(EQ[ty].map(x=>[x[0],x[3]])),fan:(FAN[ty]||[]).map(([nm,q])=>lossRow(nm,q))});
 export const sysDef=(nm,type=AH)=>({nm,type,ts:15,h0:type==='공조기 (AHU)'||type==='에어컨 (EHP)'?8:0,h1:type==='공조기 (AHU)'||type==='에어컨 (EHP)'?19:24,mg:10,eq:{[type]:eqDef(type)},en:{[type]:enDef(type)}});
-export const roomDef=(nm,sys,use='사무실')=>{const u=USE[use];return{id:Math.random().toString(36).slice(2,8),nm,sys,use,A:100,H:2.7,ti:26,rh:50,tw:22,rw:40,P:Math.round(u[0]*100)||0,act:'보통 사무',lt:u[1],eq:Math.round(u[2]*100*.859845/100)*100,uc:80,uh:40,inf:.3,wx:0,ach:0,oap:29,ex:0,pr:0,man:''}};
+export const roomDef=(nm,sys,use='사무실')=>{const u=USE[use];return{id:Math.random().toString(36).slice(2,8),nm,sys,use,A:100,H:2.7,ti:26,rh:50,tw:22,rw:40,P:Math.round(u[0]*100)||0,act:'보통 사무',lt:u[1],eq:Math.round(u[2]*100*.859845/100)*100,uc:80,uh:40,inf:.3,wx:0,ach:0,oap:29,ex:0,pr:0,man:'',...EZ}};
 export const wallDef=rid=>({rid,part:'외벽',dir:'남',A:20,U:.24,sc:.4,ms:'중량 (콘크리트)'});
 
+/* 외피 간편 선택: 고른 조건으로 벽·유리·지붕을 만들어 벽체별 계산에 넘긴다 */
+export const EASY='간편 선택';
+export const FACE=['없음 (내부 실)','1면','2면 (모서리)','3면','4면'];
+export const GLASS={'창 없음':0,'작음 (20 %)':.2,'보통 (40 %)':.4,'큼 (60 %)':.6};
+// 단열 시기별 [외벽, 지붕, 유리창 열관류율 W/m²K, 일사취득계수, 구조]. 시기별 값은 중부지역 법정 기준, 일사취득계수와 아래 두 줄은 개략값
+export const AGE={'2018년 이후':[.24,.15,1.5,.4],'2010년대':[.36,.2,2.1,.45],'2000년대':[.47,.29,3.84,.5],'2000년 이전':[.58,.41,3.37,.6],'단열 없음·단창':[2.5,2,5.8,.7],'판넬 (공장·창고)':[.35,.25,3,.5,'경량 (판넬)']};
+// 기밀 수준별 침입외기 회/h: [외벽 없음, 1면, 2면, 3면, 4면]. 나쁨은 면수별 환기횟수 통상값, 보통은 기밀창 기준(절반, 0.5 이상)
+export const TIGHT={'양압 (없음)':[0,0,0,0,0],'좋음 (기밀창)':[0,.3,.4,.5,.5],'보통':[.25,.5,.75,1,1],'나쁨 (틈새창)':[.5,1,1.5,2,2]};
+export const EZ={fx:FACE[1],fd:'남',fg:'보통 (40 %)',fr:'아니오',fu:'2018년 이후',ft:'좋음 (기밀창)'};
+export function easy(r0){const r={...EZ,...r0},k=Math.max(0,FACE.indexOf(r.fx)),u=AGE[r.fu]||AGE[EZ.fu],g=GLASS[r.fg]??.4,a=Math.sqrt(N(r.A))*N(r.H),i=Math.max(0,DIRS.indexOf(r.fd)),ms=u[4]||'중량 (콘크리트)',W=[];
+ for(const d of[0,2,6,4].slice(0,k)){const dir=DIRS[(i+d)%8];if(a*(1-g)>0)W.push({rid:r.id,part:'외벽',dir,A:E.R1(a*(1-g),1),U:u[0],sc:.4,ms});if(a*g>0)W.push({rid:r.id,part:'유리창',dir,A:E.R1(a*g,1),U:u[2],sc:u[3],ms})}
+ if(r.fr==='예')W.push({rid:r.id,part:'지붕',dir:'남',A:N(r.A),U:u[1],sc:.4,ms});return{W,inf:(TIGHT[r.ft]||TIGHT[EZ.ft])[k]}}
+
 /* 방 하나의 상태와 부하 (kW) */
-function room(r,D,S,wl,K){const b=D.b,V=r.A*r.H,rho=K.rho_a.lo,cp=K.cp_a.lo,cold=S.type===UC;
+function room(r,D,S,wl,K){const b=D.b,V=r.A*r.H,rho=K.rho_a.lo,cp=K.cp_a.lo,cold=S.type===UC,byW=D.env==='벽체·유리별'||(D.env===EASY&&!cold);
  const st=E.airRH(r.ti,r.rh),wi=E.airRH(r.tw,r.rw),o=E.airFrom('db',b.ot,'wb',b.owb),ow=E.airRH(b.wt,Number.isFinite(b.wrh)?b.wrh:60),[lat,lon]=LL[b.city]||LL.서울,[qs,ql]=ACT[r.act];
- const W=D.env==='벽체·유리별'?wl.filter(w=>w.rid===r.id&&w.A>0):[],unit=D.env==='벽체·유리별'?0:r.uc*r.A/E.KCAL,ab=b.col==='어두운 색'?.052:.026,mon=+b.mon[0],qi=N(r.inf)*V/3600;
+ const W=byW?wl.filter(w=>w.rid===r.id&&w.A>0):[],unit=byW?0:r.uc*r.A/E.KCAL,ab=b.col==='어두운 색'?.052:.026,mon=+b.mon[0],qi=N(r.inf)*V/3600;
  // 벽체 한 면의 시각별 취득열: 상당외기온도의 일평균 + 감쇠·지연된 변동분
  const sa=(w,h)=>{const I=w.part==='지붕'?solar(lat,lon,mon,h).I:solar(lat,lon,mon,h,w.dir).I;return tOut(b.ot,b.dr,h)+ab*I-(w.part==='지붕'?3.9:0)};
  const avg=new Map(W.filter(w=>w.part==='외벽'||w.part==='지붕').map(w=>[w,Array.from({length:24},(_,h)=>sa(w,h+1)).reduce((a,x)=>a+x,0)/24]));
@@ -72,8 +85,8 @@ function room(r,D,S,wl,K){const b=D.b,V=r.A*r.H,rho=K.rho_a.lo,cp=K.cp_a.lo,cold
  const hr=Array.from({length:24},(_,k)=>{const h=k+1,t=tOut(b.ot,b.dr,h),w=W.map(x=>wall(x,h)),env=unit+sum(w,x=>x[0]),sun=sum(w,x=>x[1]),inf=rho*cp*qi*(t-r.ti);return{h,t,env,sun,inf,S:env+sun+inf+ppl+lt+ev}}),L=pl+il+ot;
  const on=hr.filter(x=>x.h>S.h0&&x.h<=S.h1),pk=top(on.length?on:hr,x=>x.S);
  // 난방은 내부발열을 빼지 않는다
- const htr=W.length?sum(W,w=>w.U*w.A*(r.tw-b.wt)*(w.part==='비공조 인접'?.5:w.part==='지붕'?1.2:DF[w.dir]||1)/1000):D.env==='벽체·유리별'?0:r.uh*r.A/E.KCAL,hin=rho*cp*qi*(r.tw-b.wt),Qh=cold?0:Math.max(0,htr+hin);
- return{r,V,st,wi,o,ow,hr,pk,L,parts:{외피:pk.env,일사:pk.sun,조명:lt,기기:ev,인체현열:ppl,침입현열:pk.inf,인체잠열:pl,침입잠열:il,기타잠열:ot},S:pk.S,Qh,htr,hin,W:L*3600/2501}}
+ const htr=W.length?sum(W,w=>w.U*w.A*(r.tw-b.wt)*(w.part==='비공조 인접'?.5:w.part==='지붕'?1.2:DF[w.dir]||1)/1000):byW?0:r.uh*r.A/E.KCAL,hin=rho*cp*qi*(r.tw-b.wt),Qh=cold?0:Math.max(0,htr+hin);
+ return{r,byW,wallQ:W.map(w=>({w,q:wall(w,pk.h)})),V,st,wi,o,ow,hr,pk,L,parts:{외피:pk.env,일사:pk.sun,조명:lt,기기:ev,인체현열:ppl,침입현열:pk.inf,인체잠열:pl,침입잠열:il,기타잠열:ot},S:pk.S,Qh,htr,hin,W:L*3600/2501}}
 /* 풍량과 외기량. 손으로 정한 급기량이 있으면 그 값을 쓴다 */
 function flow(m,D,S,K){const r=m.r,rho=K.rho_a.lo,cp=K.cp_a.lo,ty=S.type,dT=r.ti-S.ts,oa=up(Math.max(r.P*N(r.oap),N(r.ex)+N(r.pr)*m.V),10);
  if(ty===UC)return{q1:0,q2:0,oa:0,SA:0,gov:'유니트쿨러 풍량'};
@@ -127,10 +140,13 @@ function energy(S,X,T){const e=S.en[S.type],f=1+N(S.mg)/100,h=S.type===UC?S.eq[S
 
 /* 문자열로 저장된 입력을 숫자로 바꾼다 */
 const num=v=>typeof v==='number'?v:String(v??'').trim()===''?NaN:+String(v).replace(/,/g,'').replace(/−/g,'-');
-const TXT=new Set(['id','nm','sys','use','act','rid','part','dir','ms','type','name','by','date','bz','city','mon','col','site']);
+const TXT=new Set(['id','nm','sys','use','act','rid','part','dir','ms','type','fx','fd','fg','fr','fu','ft','name','by','date','bz','city','mon','col','site']);
 const conv=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,TXT.has(k)||typeof v==='object'&&v!==null?v:typeof v==='string'&&!isFinite(num(v))&&v.trim()!==''?v:num(v)]));
-export function calcDesign(D0,K){const D={...D0,b:conv(D0.b),e:conv(D0.e)},sys=D0.sys.map(s=>({...conv(s),eq:Object.fromEntries(Object.entries(s.eq).map(([k,v])=>[k,{...(EQ[k]?eqDef(k):{}),...conv(v),fan:(v.fan||[]).map(x=>({nm:x.nm,p:num(x.p),q:x.q==null?1:num(x.q),un:x.un||'개'}))}])),en:Object.fromEntries(Object.entries(s.en).map(([k,v])=>[k,conv(v)]))})),wl=D0.walls.map(conv),miss=[];
+export function calcDesign(D0,K){const D={...D0,b:conv(D0.b),e:conv(D0.e)},sys=D0.sys.map(s=>({...conv(s),eq:Object.fromEntries(Object.entries(s.eq).map(([k,v])=>[k,{...(EQ[k]?eqDef(k):{}),...conv(v),fan:(v.fan||[]).map(x=>({nm:x.nm,p:num(x.p),q:x.q==null?1:num(x.q),un:x.un||'개'}))}])),en:Object.fromEntries(Object.entries(s.en).map(([k,v])=>[k,conv(v)]))})),wl=D0.env===EASY?[]:D0.walls.map(conv),miss=[];
  for(const[k,l]of[['ot','여름 건구'],['owb','여름 습구'],['wt','겨울 건구'],['dr','일교차']])if(!isFinite(D.b[k]))miss.push(l);
- const out=[];for(const S of sys){const R=D0.rooms.filter(r=>r.sys===S.nm&&String(r.nm).trim()!=='').map(r=>{const x=conv(r);for(const[k,l]of[['A','면적'],['H','층고'],['ti','냉방 온도'],['rh','냉방 습도'],['tw','난방 온도'],['rw','난방 습도']])if(!isFinite(x[k]))miss.push(`${r.nm} ${l}`);x.P=N(x.P);x.lt=N(x.lt);x.uc=N(x.uc);x.uh=N(x.uh);return x});
+ const out=[];for(const S of sys){const R=D0.rooms.filter(r=>r.sys===S.nm&&String(r.nm).trim()!=='').map(r=>{const x=conv(r);for(const[k,l]of[['A','면적'],['H','층고'],['ti','냉방 온도'],['rh','냉방 습도'],['tw','난방 온도'],['rw','난방 습도']])if(!isFinite(x[k]))miss.push(`${r.nm} ${l}`);x.P=N(x.P);x.lt=N(x.lt);x.uc=N(x.uc);x.uh=N(x.uh);if(D.env===EASY&&S.type!==UC){const z=easy(x);x.inf=z.inf;wl.push(...z.W)}return x});
   if(!R.length||miss.length)continue;const M=R.map(r=>room(r,D,S,wl,K));for(const m of M)m.f=flow(m,D,S,K);const X=select(S,M,D,K);X.e=energy(S,X,D.e);out.push({S,R:M,X})}
- const T=f=>sum(out,x=>N(f(x.X)));return{sys:out,miss:[...new Set(miss)],tot:{A:T(x=>x.A),cool:T(x=>x.cool),heat:T(x=>N(x.heat)),SA:T(x=>x.SA),OA:T(x=>x.OA),kw:T(x=>x.util.kw),cw:T(x=>x.util.cw),hw:T(x=>x.util.hw),st:T(x=>x.util.st),kwh:T(x=>x.e.kwh),gas:T(x=>x.e.gas),stm:T(x=>x.e.st),won:T(x=>x.e.won)}}}
+ const T=f=>sum(out,x=>N(f(x.X)));return{walls:wl,sys:out,miss:[...new Set(miss)],tot:{A:T(x=>x.A),cool:T(x=>x.cool),heat:T(x=>N(x.heat)),SA:T(x=>x.SA),OA:T(x=>x.OA),kw:T(x=>x.util.kw),cw:T(x=>x.util.cw),hw:T(x=>x.util.hw),st:T(x=>x.util.st),kwh:T(x=>x.e.kwh),gas:T(x=>x.e.gas),stm:T(x=>x.e.st),won:T(x=>x.e.won)}}}
+/* 외벽 면수만 바꿨을 때 이 실의 m²당 외피부하 (외피 + 일사 + 침입외기, kcal/h·m²) */
+export function faceTable(D,rid,K){return FACE.map(fx=>{const R=calcDesign({...D,rooms:D.rooms.map(r=>r.id===rid?{...r,fx}:r)},K),m=R.sys.flatMap(x=>x.R).find(x=>x.r.id===rid);return m&&{fx,...perArea(m)}}).filter(Boolean)}
+export const perArea=m=>{const k=E.KCAL/m.r.A,p=f=>m.wallQ.filter(f).reduce((a,x)=>a+x.q[0]+x.q[1],0)*k,wall=p(x=>x.w.part==='외벽'),glass=p(x=>x.w.part==='유리창'),roof=p(x=>x.w.part==='지붕'),inf=(m.parts.침입현열+m.parts.침입잠열)*k;return{wall,glass,roof,inf,c:wall+glass+roof+inf,hs:m.htr*k,hi:m.hin*k,h:(m.htr+m.hin)*k}};
