@@ -9,6 +9,8 @@ import {local,all,get,put,del,uid,onStore,connect,state} from './store.js';
 import {en,eng} from './terms.js';
 import {esc,$,$$,W,today,toast,copy,save,csv,table,num} from './ui.js';
 import {chartPage,openChart} from './chart.js';
+import {mollierPage,openPh} from './mollier.js';
+import {cityPick} from './city.js';
 import {toolBook,book,c,grid,autoW,isNum} from './xls.js';
 import {REFS,KIND,refsOf} from './refs.js';
 import {toKcal} from './modules.js';
@@ -22,7 +24,7 @@ loadK();
 const main=$('#main');
 
 /* 메뉴 */
-const TOP=[['home','처음'],['design','설계 계산서'],['chart','습공기선도'],['tools','간이·검토용 도구'],['review','설계검토'],['saved','기록·메모'],['ref','참고·기준값']];
+const TOP=[['home','처음'],['design','설계 계산서'],['chart','습공기선도'],['mollier','몰리에르 선도'],['tools','간이·검토용 도구'],['review','설계검토'],['saved','기록·메모'],['ref','참고·기준값']];
 function nav(q=''){const cur=location.hash.slice(1)||'home',on=h=>cur===h||((h==='review'||h==='design')&&cur.startsWith(h))||(h==='tools'&&cur.startsWith('c-'))||(h==='ref'&&cur==='base')?' aria-current="page"':'';q=q.trim().toLowerCase();
  const hit=t=>!q||q.split(/\s+/).every(w=>(t.name+eng(t.name)+t.desc+CATS.find(c=>c[0]===t.cat).slice(1).map(x=>x+eng(x)).join(' ')).toLowerCase().includes(w));
  $('#links').innerHTML=(q?'':`<div class="top">${TOP.map(([h,l])=>`<a href="#${h}"${on(h)}>${en(l)}</a>`).join('')}${state.login?'<a href="/login">동기화 로그인</a>':''}</div>`)+(CATS.map(([id,l])=>{const T=TOOLS.filter(t=>t.cat===id&&hit(t));return T.length?`<details class="grp"${q||T.some(t=>cur==='t-'+t.id)||local.get('g.'+id,false)?' open':''} data-g="${id}"><summary>${en(l)}</summary>${T.map(t=>`<a href="#t-${t.id}"${on('t-'+t.id)} title="${esc(t.name)}">${esc(en(t.name))}</a>`).join('')}</details>`:''}).join('')||'<p style="padding:10px">맞는 도구가 없습니다.</p>')}
@@ -63,7 +65,7 @@ function phChart({rf,pts}){const D=REFR[rf].filter(r=>r[4][0]),w=460,h=250,hs=[.
 function result(r){const mx=Math.max(...(r.bars||[]).map(b=>Math.max(0,b[1])),1e-9);
  return`<div class="field" aria-live="polite">${r.main.map(([l,v,u])=>`<div><small>${esc(en(l))||'&nbsp;'}</small><strong>${esc(en(v))}<em>${esc(en(u))}</em></strong>${refOf(v,u)?`<i class="ref">${refTx(v,u)}</i>`:''}</div>`).join('')}${sum(r.chk)}</div>${chkList(r.chk)}<!--next-->
  ${r.rows?.length?`<div class="kv">${r.rows.map(([l,v,u])=>`<div><span title="${esc(l)}">${esc(en(l))}</span><b>${esc(en(v))} <i>${esc(en(u))}</i>${refOf(v,u)?` <small class="ref">${refTx(v,u)}</small>`:''}</b></div>`).join('')}</div>`:''}
- ${r.bars?`<div class="sec"><h2>${en('부하 구성')}</h2><div class="bars">${r.bars.map(([l,v,t])=>`<div><span>${esc(en(l))}</span><u style="width:${Math.max(0,v)/mx*100}%"></u><b>${esc(t)}</b></div>`).join('')}</div></div>`:''}${r.ph?phChart(r.ph):''}
+ ${r.bars?`<div class="sec"><h2>${en('부하 구성')}</h2><div class="bars">${r.bars.map(([l,v,t])=>`<div><span>${esc(en(l))}</span><u style="width:${Math.max(0,v)/mx*100}%"></u><b>${esc(t)}</b></div>`).join('')}</div></div>`:''}${r.ph?phChart(r.ph)+'<div class="btns"><button class="b" data-ph="1">몰리에르 선도에서 자세히 보기</button></div>':''}
  ${r.tbl?`<div class="sec"><h2>${esc(r.tbl.name||'비교표')}</h2>${table(r.tbl)}</div>`:''}${r.steps?.length?`<div class="sec"><h2>${en('계산 과정')}</h2><ol class="steps">${r.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></div>`:''}`}
 // 도구 사이 값 넘기기와 함께 쓰는 도구
 const A1=x=>({q:x.q,qu:'CMH'});
@@ -108,6 +110,7 @@ function toolPage(t,q){if(q){let v=null;try{v=JSON.parse(q)}catch{}if(v)local.se
  main.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.add){const o=t.in.find(x=>x[0]===d.add)[4];s[d.add].push(s[d.add].length?{...s[d.add].at(-1)}:Object.fromEntries(o.rows.map((c,j)=>[c[0],o.init[0][j]])));form();out()}if(d.x){s[d.x].splice(+d.i,1);form();out()}
   if(d.a==='refs')return $('#refs').scrollIntoView({behavior:'smooth'});
   if(d.ref){const r=REFS.find(x=>x.id===d.ref),[k,also]=r.set[t.id][d.j],v=r.rows[d.i][d.j];Object.assign(s,also);s[k]=v;form();out();refs();toast(`${t.in.find(x=>x[0]===k)[1]} 칸에 ${v}을(를) 넣었습니다.`);return}
+  if(d.ph){const i=parse(t,s);openPh({rf:i.rf,te:i.te,tc:i.tc,she:i.sh,shp:0,sc:i.sc,dpe:0,dpc:0,ei:i.ei,em:i.em,q:Math.round(i.q*{kW:E.KCAL,USRT:E.USRT*E.KCAL,'kcal/h':1}[i.qu])});location.hash='mollier'}
   if(d.ch){openChart(runTool(t,s).x);location.hash='chart';toast('선도에 표시했습니다. 실행 취소로 이전 선도로 돌아갑니다.')}
   if(d.go){const X=runTool(t,s).x,g=GO[t.id].filter(x=>Object.values(x[2](X)).every(v=>v!=null&&v!=='')&&(!x[3]||x[3](s)))[+d.go];openTool(g[0],g[2](X))}
   if(d.a==='reset'){Object.keys(s).forEach(k=>delete s[k]);Object.assign(s,JSON.parse(JSON.stringify(defs(t))));form();out();refs();toast('처음 값으로 되돌렸습니다.')}
@@ -119,9 +122,9 @@ function toolPage(t,q){if(q){let v=null;try{v=JSON.parse(q)}catch{}if(v)local.se
 const tile=(h,l,d)=>`<a class="card tile" href="#${h}"><b>${en(l)}</b><span>${d}</span></a>`;
 function homePage(){main.innerHTML=`<div class="head"><div><h1>설비 설계검토 노트</h1><p>필요한 메뉴를 골라 들어가세요.</p></div></div>
  <section><h2>설계</h2><div class="cards">${tile('design','설계 계산서','기본사항, 부하, 풍량과 장비 선정, 에너지까지 순서대로')}</div></section>
- <section class="sec"><h2>간이·검토용 도구</h2><div class="cards">${tile('chart','습공기선도','공기 상태점과 공정을 선도에 그리기')}${CATS.map(([id,l,d])=>tile('c-'+id,l,d)).join('')}</div></section>
+ <section class="sec"><h2>간이·검토용 도구</h2><div class="cards">${tile('chart','습공기선도','공기 상태점과 공정을 선도에 그리기')}${tile('mollier','몰리에르 선도','냉동사이클 그리기, 현장 압력·온도 점검, 냉매 비교')}${CATS.map(([id,l,d])=>tile('c-'+id,l,d)).join('')}</div></section>
  <section class="sec"><h2>검토와 기록</h2><div class="cards">${tile('review','설계검토','프로젝트별 점검표와 검토의견서')}${tile('saved','기록·메모','저장한 계산, 현장 메모, 백업')}${tile('ref','참고·기준값','개산 참고표 보기, 판정 기준과 상수 고치기')}${tile('tools','전체 도구','이름으로 찾기, 한눈에 보기')}</div></section>`}
-function catPage([id,l,d]){main.innerHTML=`<p class="crumb"><a href="#home">처음</a></p><div class="head"><div><h1>${en(l)}</h1><p>${d}</p></div></div><div class="cards">${id==='air'?tile('chart','습공기선도','공기 상태점과 공정을 선도에 그리기'):''}${TOOLS.filter(t=>t.cat===id).map(card).join('')}</div>`}
+function catPage([id,l,d]){main.innerHTML=`<p class="crumb"><a href="#home">처음</a></p><div class="head"><div><h1>${en(l)}</h1><p>${d}</p></div></div><div class="cards">${id==='plant'?tile('mollier','몰리에르 선도','냉동사이클 그리기, 현장 압력·온도 점검, 냉매 비교'):''}${id==='air'?tile('chart','습공기선도','공기 상태점과 공정을 선도에 그리기'):''}${TOOLS.filter(t=>t.cat===id).map(card).join('')}</div>`}
 
 /* 전체 도구 */
 const card=t=>`<a class="card" href="#t-${t.id}"><b>${esc(en(t.name))}</b><span>${esc(t.desc)}</span></a>`;
@@ -130,6 +133,7 @@ function toolsPage(){main.innerHTML=`<div class="head"><div><h1>간이·검토�
 
 /* 개산 참고표 모아 보기 */
 const RG=[['부하',['unit','rule','hp','airflow','emit']],['실내조건과 외피',['room','uval']],['환기와 외기',['vent-law','v621','ach']],['내부 발열',['lpd','eqd','man']],['덕트·배관·장비',['ductr','ductv','pipev','pipeq','coilv','tower','clean']]];
+const diaTabs=k=>`<nav class="tabs" aria-label="선도">${[['chart','습공기선도'],['mollier','몰리에르 선도']].map(([h,l])=>`<a href="#${h}"${h===k?' aria-current="page"':''}>${l}</a>`).join('')}</nav>`;
 const refTabs=k=>`<nav class="tabs" aria-label="참고·기준값">${[['ref','개산 참고표'],['base','기준값']].map(([h,l])=>`<a href="#${h}"${h===k?' aria-current="page"':''}>${l}</a>`).join('')}</nav>`;
 function refPage(){let kd=local.get('rfk','');const L=()=>{$('#rl').innerHTML=RG.map(([g,a])=>{const R=a.map(id=>REFS.find(r=>r.id===id)).filter(r=>!kd||r.kind===kd);return R.length?`<section class="sec"><h2>${g}</h2>${R.map(r=>refBox(r,false)).join('')}</section>`:''}).join('')};
  main.innerHTML=`${refTabs('ref')}<div class="head"><div><h1>개산 참고표</h1><p>개산할 때 견줘 볼 값입니다. 각 도구 아래에도 같은 표가 있고, 거기서는 눌러서 입력칸에 넣을 수 있습니다.</p></div><button class="b p" data-a="xlsx">Excel 저장</button></div><fieldset class="f"><legend>구분</legend><div class="seg">${[['','전체'],...Object.entries(KIND)].map(([k,l],i)=>`<label><input type="radio" name="rfk" id="rfk-${i}" value="${k}"${k===kd?' checked':''}><span>${l}</span></label>`).join('')}</div></fieldset><div id="rl"></div>`;L();
@@ -158,12 +162,12 @@ function savedPage(){const L=all('calcs').sort((a,b)=>b.ts-a.ts),M=all('memos').
 /* 라우터 */
 let lastH=null;
 function go(){let[h,...qq]=location.hash.slice(1).split('?');h||='home';if(h==='library')h='saved';const mv=h.startsWith('t-')&&MOVED[h.slice(2)];if(mv){const o=local.get('t.'+h.slice(2),null);if(o)local.set('t.'+mv[0],{...o,...mv[1]});else if(mv[1])local.set('t.'+mv[0],{...local.get('t.'+mv[0],{}),...mv[1]});h='t-'+mv[0];history.replaceState(null,'','#'+h+(qq.length?'?'+qq.join('?'):''))}let q=qq.join('?');try{q=decodeURIComponent(q)}catch{q=''}main.oninput=main.onclick=main.onchange=null;main.onpointerup=null;
- if(h.startsWith('t-')){const t=TOOLS.find(t=>t.id===h.slice(2));t?toolPage(t,q):toolsPage()}else if(h.startsWith('c-')&&CATS.some(c=>c[0]===h.slice(2)))catPage(CATS.find(c=>c[0]===h.slice(2)));else if(h==='tools')toolsPage();else if(h==='design')designList(main);else if(h.startsWith('design-'))designPage(main,K,h.slice(7),ids=>ids.map(i=>refBox(REFS.find(r=>r.id===i),false)).join(''));else if(h==='review')reviewList(main,K);else if(h.startsWith('review-'))reviewPage(main,K,h.slice(7));else if(h==='ref')refPage();else if(h==='base')basePage();else if(h==='saved')savedPage();else if(h==='chart')chartPage(main,K);else homePage();
- nav($('#find').value);drawer(false);const tb=h.startsWith('design')?'design':h.startsWith('review')?'review':/^[tc]-/.test(h)?'tools':h;$$('#tab>*').forEach(a=>{const on=a.getAttribute('href')==='#'+tb;on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});if(lastH!==null&&lastH!==h&&!(lastH.startsWith('review-')&&h.startsWith('review-')&&lastH.split('-')[1]===h.split('-')[1])){scrollTo(0,0);main.tabIndex=-1;main.focus({preventScroll:true})}lastH=h}
+ if(h.startsWith('t-')){const t=TOOLS.find(t=>t.id===h.slice(2));t?toolPage(t,q):toolsPage()}else if(h.startsWith('c-')&&CATS.some(c=>c[0]===h.slice(2)))catPage(CATS.find(c=>c[0]===h.slice(2)));else if(h==='tools')toolsPage();else if(h==='design')designList(main);else if(h.startsWith('design-'))designPage(main,K,h.slice(7),ids=>ids.map(i=>refBox(REFS.find(r=>r.id===i),false)).join(''));else if(h==='review')reviewList(main,K);else if(h.startsWith('review-'))reviewPage(main,K,h.slice(7));else if(h==='ref')refPage();else if(h==='base')basePage();else if(h==='saved')savedPage();else if(h==='chart')chartPage(main,K,diaTabs(h));else if(h==='mollier')mollierPage(main,diaTabs(h));else homePage();
+ nav($('#find').value);drawer(false);const tb=h.startsWith('design')?'design':h.startsWith('review')?'review':/^[tc]-/.test(h)?'tools':h==='mollier'?'chart':h==='base'?'ref':h;$$('#tab>*').forEach(a=>{const on=a.getAttribute('href')==='#'+tb;on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});if(lastH!==null&&lastH!==h&&!(lastH.startsWith('review-')&&h.startsWith('review-')&&lastH.split('-')[1]===h.split('-')[1])){scrollTo(0,0);main.tabIndex=-1;main.focus({preventScroll:true})}lastH=h}
 addEventListener('hashchange',go);
-onStore((c,remote)=>{if(c==='needlogin'){nav($('#find').value);if(location.hash==='#saved')savedPage();return}if(c==='login'){toast('로그인이 만료되었습니다. 메뉴에서 동기화 로그인을 누르세요.');nav($('#find').value);return}if(c==='status'){if(state.err)toast('저장소에 연결하지 못해 이 브라우저에 보관 중입니다.');return}if(c==='consts')loadK();const h=location.hash.slice(1)||'home',a=document.activeElement,typing=a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&main.contains(a);if(remote&&!typing&&((c==='projects'&&/^(review|design)/.test(h))||(/calcs|memos/.test(c)&&h==='saved')||(c==='consts'&&!/^(home|chart|tools|saved|c-)/.test(h))))go()});
+onStore((c,remote)=>{if(c==='needlogin'){nav($('#find').value);if(location.hash==='#saved')savedPage();return}if(c==='login'){toast('로그인이 만료되었습니다. 메뉴에서 동기화 로그인을 누르세요.');nav($('#find').value);return}if(c==='status'){if(state.err)toast('저장소에 연결하지 못해 이 브라우저에 보관 중입니다.');return}if(c==='consts')loadK();const h=location.hash.slice(1)||'home',a=document.activeElement,typing=a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&main.contains(a);if(remote&&!typing&&((c==='projects'&&/^(review|design)/.test(h))||(/calcs|memos/.test(c)&&h==='saved')||(c==='consts'&&!/^(home|chart|mollier|tools|saved|c-)/.test(h))))go()});
 // 새 버전 게시 때 입력 유지: 모든 입력은 바뀌는 즉시 local 저장소에 적고, 스크롤만 넘긴다
-pwa();const hot=window.claude?.hot;hot?.snapshot?.(()=>({y:scrollY}));
+pwa();cityPick(main);const hot=window.claude?.hot;hot?.snapshot?.(()=>({y:scrollY}));
 go();
 hot?.ready?.(d=>{if(d?.y)scrollTo(0,d.y)});
 connect();
