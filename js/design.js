@@ -57,7 +57,7 @@ export const enDef=ty=>({...Object.fromEntries(EN.map(x=>[x[0],x[3]])),...EV[ty]
 export const PICK=[['xc','선정 냉방능력','kcal/h',''],['xh','선정 난방능력','kcal/h',''],['xq','선정 팬 풍량','CMH',''],['xp','선정 팬 정압','mmAq',''],['xm','선정 전동기','kW','']];
 export const eqDef=ty=>({xc:'',xh:'',xq:'',xp:'',xm:'',...Object.fromEntries(EQ[ty].map(x=>[x[0],x[3]])),fan:(FAN[ty]||[]).map(([nm,q])=>lossRow(nm,q))});
 export const sysDef=(nm,type=AH)=>({nm,type,ts:15,h0:type==='공조기 (AHU)'||type==='에어컨 (EHP)'?8:0,h1:type==='공조기 (AHU)'||type==='에어컨 (EHP)'?19:24,mg:10,eq:{[type]:eqDef(type)},en:{[type]:enDef(type)}});
-export const roomDef=(nm,sys,use='사무실')=>{const u=USE[use];return{id:Math.random().toString(36).slice(2,8),nm,sys,use,A:100,H:2.7,ti:26,rh:50,tw:22,rw:40,P:Math.round(u[0]*100)||0,act:'보통 사무',lt:u[1],eq:Math.round(u[2]*100*.859845/100)*100,uc:80,uh:40,inf:.3,wx:0,ach:0,oap:29,ex:0,pr:0,man:'',...EZ}};
+export const roomDef=(nm,sys,use='사무실')=>{const u=USE[use];return{id:Math.random().toString(36).slice(2,8),nm,sys,use,A:100,H:2.7,ti:26,rh:50,tw:22,rw:40,P:Math.round(u[0]*100)||0,act:'보통 사무',lt:u[1],eq:Math.round(u[2]*100*.859845/100)*100,uc:80,uh:40,inf:.3,wx:0,ach:6,oap:29,ex:0,pr:0,man:'',fb:FB[0],...FZ,...EZ}};
 export const wallDef=rid=>({rid,part:'외벽',dir:'남',A:20,U:.24,sc:.4,ms:'중량 (콘크리트)'});
 
 /* 외피 간편 선택: 고른 조건으로 벽·유리·지붕을 만들어 벽체별 계산에 넘긴다 */
@@ -87,11 +87,17 @@ function room(r,D,S,wl,K){const b=D.b,V=r.A*r.H,rho=K.rho_a.lo,cp=K.cp_a.lo,cold
  // 난방은 내부발열을 빼지 않는다
  const htr=W.length?sum(W,w=>w.U*w.A*(r.tw-b.wt)*(w.part==='비공조 인접'?.5:w.part==='지붕'?1.2:DF[w.dir]||1)/1000):byW?0:r.uh*r.A/E.KCAL,hin=rho*cp*qi*(r.tw-b.wt),Qh=cold?0:Math.max(0,htr+hin);
  return{r,byW,wallQ:W.map(w=>({w,q:wall(w,pk.h)})),V,st,wi,o,ow,hr,pk,L,parts:{외피:pk.env,일사:pk.sun,조명:lt,기기:ev,인체현열:ppl,침입현열:pk.inf,인체잠열:pl,침입잠열:il,기타잠열:ot},S:pk.S,Qh,htr,hin,W:L*3600/2501}}
-/* 풍량과 외기량. 손으로 정한 급기량이 있으면 그 값을 쓴다 */
+/* 풍량 선정 기준과 실내온도 허용편차별 [최소 환기횟수 회/h, 취출온도차 상한 K]. 항온항습 설계에서 쓰는 개략값이라 화면에서 고칠 수 있다 */
+export const FB=['가장 큰 값 (자동)','현열 제거','환기횟수','온도편차','직접 지정'];
+export const TOL={'관리 안 함':[0,0],'±2 ℃ (일반 냉방)':[5,10],'±1 ℃':[5,9],'±0.5 ℃':[8,6],'±0.1~0.2 ℃':[12,3]};
+export const FZ={tol:'관리 안 함',tach:0,tdt:0};
+export const fbOf=r=>r.fb??(Number(String(r.man??'').replace(/,/g,''))>0?FB[4]:FB[0]);
+/* 풍량과 외기량. 기준을 고르면 그 풍량을, 고르지 않으면 가장 큰 풍량을 쓴다. 외기량은 항상 넘긴다 */
 function flow(m,D,S,K){const r=m.r,rho=K.rho_a.lo,cp=K.cp_a.lo,ty=S.type,dT=r.ti-S.ts,oa=up(Math.max(r.P*N(r.oap),N(r.ex)+N(r.pr)*m.V),10);
  if(ty===UC)return{q1:0,q2:0,oa:0,SA:0,gov:'유니트쿨러 풍량'};
- const q1=dT>0?Math.max(0,m.S)/(rho*cp*dT)*3600:Infinity,q2=N(r.ach)*m.V,c=[[q1,'현열부하'],[q2,'환기횟수'],[oa,'외기·배기']],g=c.reduce((a,x)=>x[0]>a[0]?x:a),x=ty===FF?Math.max(q2,oa):g[0],SA=Number.isFinite(r.man)&&r.man>0?r.man:up(x,x>=1000?100:10);
- return{q1,q2,oa,SA,need:x,gov:Number.isFinite(r.man)&&r.man>0?'직접 지정':ty===FF?(q2>=oa?'환기횟수':'외기·배기'):g[1]}}
+ const kq=Math.max(0,m.S)/(rho*cp)*3600,q1=dT>0?kq/dT:Infinity,q2=N(r.ach)*m.V,on=(r.tol??FZ.tol)!==FZ.tol,qa=on?N(r.tach)*m.V:0,qd=on&&ty!==FF&&N(r.tdt)>0?kq/N(r.tdt):0,q3=Math.max(qa,qd),fb=fbOf(r),
+  P=[[q1,'현열 제거'],[q2,'환기횟수'],[q3,'온도편차'],[oa,'외기·배기']],big=a=>a.reduce((a,x)=>x[0]>a[0]?x:a),all=big(ty===FF?P.slice(1):P),man=fb===FB[4]&&Number.isFinite(r.man)&&r.man>0,g=man?[r.man,'직접 지정']:fb===FB[0]||fb===FB[4]?all:big([P.find(x=>x[1]===fb),P[3]]),SA=man?r.man:up(g[0],g[0]>=1000?100:10);
+ return{q1,q2,q3,qa,qd,oa,SA,need:all[0],gov:g[1],fb,dts:SA>0?kq/SA:NaN}}
 const lpm=(kw,dt)=>kw*E.KCAL/60/dt;
 const fanSel=(nm,q,p,ef)=>{const bk=fan(q,p,ef);return{nm,q,p,bk,mt:p>0?E.motor(bk*1.15):0}};
 /* 계통 하나의 장비 선정 */
@@ -128,7 +134,7 @@ function select(S,R,D,K){const ty=S.type,eq=S.eq[ty],b=D.b,rho=K.rho_a.lo,cp=K.c
  if(X.sp){const s=X.sp,m=X.fans[0];if(s.P<40)X.chk.push(['warn',`팬 정압 ${s.P} mmAq가 낮습니다. 필터, 코일, 덕트가 모두 들어갔는지 확인하세요.`]);else if(s.P>200)X.chk.push(['warn',`팬 정압 ${s.P} mmAq가 높습니다. 덕트 길이와 수량을 확인하고 덕트 치수나 경로를 조정하세요.`]);
   if(eq.xp>0)X.chk.push([eq.xp<s.P?'bad':eq.xp>s.P*1.3?'warn':'ok',`선정 팬 정압 ${eq.xp} mmAq, 필요 정압 ${s.P} mmAq${eq.xp<s.P?'. 부족합니다.':eq.xp>s.P*1.3?'. 여유가 큽니다.':''}`]);if(eq.xm>0&&isFinite(m.bk))X.chk.push([eq.xm<m.bk?'bad':eq.xm<m.bk*1.1?'warn':'ok',`선정 전동기 ${eq.xm} kW, 축동력 ${m.bk.toFixed(2)} kW${eq.xm<m.bk?'. 부족합니다.':eq.xm<m.bk*1.1?'. 여유가 10 %보다 작습니다.':''}`])}
  X.chk=X.chk.filter(Boolean);if(ty!==UC&&S.ts>=ra.t)X.chk.unshift(['bad','취출온도는 실내 온도보다 낮아야 합니다.']);
- for(const m of R)if(ty!==UC&&ty!==FF&&m.f.SA<m.f.need-1)X.chk.push(['bad',`${m.r.nm}: 지정 급기량이 필요 풍량 ${Math.round(m.f.need).toLocaleString('ko-KR')} CMH보다 적습니다.`]);
+ if(ty!==UC)for(const m of R)for(const[q,k,l,t]of[[ty===FF?0:m.f.q1,'bad','현열 제거',' 최대부하 때 설정한 취출온도로는 실내온도가 유지되지 않습니다.'],[m.f.oa,'bad','외기·배기',''],[m.f.q2,'warn','환기횟수',''],[m.f.q3,'warn','온도편차',' 실내 온도 분포가 허용편차를 벗어날 수 있습니다.']])if(m.f.SA<q-1)X.chk.push([k,`${m.r.nm}: 선정 급기량 ${Math.round(m.f.SA).toLocaleString('ko-KR')} CMH가 ${l} 풍량 ${Math.round(q).toLocaleString('ko-KR')} CMH보다 적습니다.${t}`]);
  for(const[k,l,v]of[['xc','냉방능력',X.cool],['xh','난방능력',X.heat]])if(eq[k]>0&&v>0){const g=eq[k]/(v*E.KCAL);X.chk.push([g<1?'bad':g>1.3?'warn':'ok',`선정 장비 ${l}은 필요 용량의 ${(g*100).toFixed(0)} %입니다.${g<1?' 부족합니다.':g>1.3?' 과대 선정인지 확인하세요.':''}`])}
  if(eq.xq>0&&SA>0){const g=eq.xq/(ty===FF?OA:SA);X.chk.push([g<1?'bad':g>1.2?'warn':'ok',`선정 팬 풍량은 필요 풍량의 ${(g*100).toFixed(0)} %입니다.`])}
  X.shf=pk.S/(pk.S+L);X.wm=X.cool*E.KCAL/A;if(ty===AH||ty===EH)X.chk.push([X.wm>=K.q_m2.lo&&X.wm<=K.q_m2.hi?'ok':'warn',`냉방능력 ${X.wm.toFixed(0)} kcal/h·m² (일반 건물 경험치 ${K.q_m2.lo}~${K.q_m2.hi})`]);return X}
@@ -140,7 +146,7 @@ function energy(S,X,T){const e=S.en[S.type],f=1+N(S.mg)/100,h=S.type===UC?S.eq[S
 
 /* 문자열로 저장된 입력을 숫자로 바꾼다 */
 const num=v=>typeof v==='number'?v:String(v??'').trim()===''?NaN:+String(v).replace(/,/g,'').replace(/−/g,'-');
-const TXT=new Set(['id','nm','sys','use','act','rid','part','dir','ms','type','fx','fd','fg','fr','fu','ft','name','by','date','bz','city','mon','col','site']);
+const TXT=new Set(['id','nm','sys','use','act','rid','part','dir','ms','type','fb','tol','fx','fd','fg','fr','fu','ft','name','by','date','bz','city','mon','col','site']);
 const conv=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,TXT.has(k)||typeof v==='object'&&v!==null?v:typeof v==='string'&&!isFinite(num(v))&&v.trim()!==''?v:num(v)]));
 export function calcDesign(D0,K){const D={...D0,b:conv(D0.b),e:conv(D0.e)},sys=D0.sys.map(s=>({...conv(s),eq:Object.fromEntries(Object.entries(s.eq).map(([k,v])=>[k,{...(EQ[k]?eqDef(k):{}),...conv(v),fan:(v.fan||[]).map(x=>({nm:x.nm,p:num(x.p),q:x.q==null?1:num(x.q),un:x.un||'개'}))}])),en:Object.fromEntries(Object.entries(s.en).map(([k,v])=>[k,conv(v)]))})),wl=D0.env===EASY?[]:D0.walls.map(conv),miss=[];
  for(const[k,l]of[['ot','여름 건구'],['owb','여름 습구'],['wt','겨울 건구'],['dr','일교차']])if(!isFinite(D.b[k]))miss.push(l);
